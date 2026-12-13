@@ -1,0 +1,186 @@
+name: Build self-use desktop Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: self-use-desktop-linux
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'time-and-fate/lobehub' && github.ref == 'refs/heads/self-use'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container:
+      image: node:24.16.0-bookworm
+      options: --cpus 2 --memory 13g --memory-swap 17g
+    defaults:
+      run:
+        shell: bash
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      RAYON_NUM_THREADS: '2'
+      CARGO_BUILD_JOBS: '2'
+      MAKEFLAGS: -j2
+      npm_config_jobs: '2'
+      pnpm_config_child_concurrency: '1'
+      UPDATE_CHANNEL: stable
+      UPDATE_SERVER_URL: ''
+      RENDERER_OTA_PUBLIC_KEY: ''
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Check resources and install build tools
+        run: |
+          set -euo pipefail
+          free -h
+          df -h .
+          cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/cpu.max
+          test "$(cat /sys/fs/cgroup/memory.max)" = 13958643712
+          test "$(df --output=avail -k . | tail -1)" -gt 20971520
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git curl unzip xz-utils build-essential python3 pkg-config \
+            libsecret-1-dev libx11-dev libxtst-dev libxrandr-dev libxss1 \
+            libgtk-3-0 libnss3 libasound2 libgbm1 libatk-bridge2.0-0 \
+            libdrm2 libxkbcommon0 libxcb1 libxcb-randr0 libxfixes3 \
+            libxinerama1 libwayland-client0 fontconfig fonts-noto-cjk xvfb xauth
+
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node, pnpm and Bun
+        uses: ./.github/actions/setup-env
+        with:
+          node-version: 24.16.0
+          bun-version: 1.4.5
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/pnpm-store
+          key: self-use-desktop-linux-v1-${{ hashFiles('package.json', 'pnpm-workspace.yaml', 'apps/desktop/package.json', 'apps/desktop/pnpm-lock.yaml', 'packages/*/package.json', 'patches/*.patch') }}
+          restore-keys: self-use-desktop-linux-v1-
+
+      - name: Install application and desktop dependencies
+        env:
+          pnpm_config_store_dir: ${{ runner.temp }}/pnpm-store
+        run: |
+          set -euo pipefail
+          pnpm install --node-linker=hoisted --prefer-offline
+          sed -i '/^electron_mirror=/d; /^electron_builder_binaries_mirror=/d' apps/desktop/.npmrc
+          npm run install-isolated --prefix=apps/desktop -- --frozen-lockfile
+
+      - name: Set self-use desktop version
+        id: version
+        run: |
+          set -euo pipefail
+          base_version="$(node -p 'require("./package.json").version')"
+          version="$base_version-self.desktop.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=desktop-v$version" >> "$GITHUB_OUTPUT"
+          npm run workflow:set-desktop-version -- "$version" stable
+
+      - name: Check build helpers
+        run: |
+          mkdir -p desktop-verification
+          bun run check --lint scripts/selfHosting/smokeDesktop.mjs scripts/selfHosting/prepareDesktopRelease.mjs
+          git diff -- scripts/selfHosting > desktop-verification/check-autofix.patch
+
+      - name: Build desktop application
+        run: npm run build:main --prefix=apps/desktop
+
+      - name: Package Linux x64 deb
+        working-directory: apps/desktop
+        run: |
+          pnpm exec electron-builder --linux deb --x64 --config electron-builder.mjs \
+            --publish never \
+            -c.electronDownload.mirror=https://github.com/electron/electron/releases/download/
+
+      - name: Verify packaged renderer with a fresh profile
+        run: |
+          # Match the existing AUR installation: pacman owns whole-package updates.
+          rm -f apps/desktop/release/linux-unpacked/resources/package-type
+          xvfb-run -a -s '-screen 0 1440x1000x24' \
+            node scripts/selfHosting/smokeDesktop.mjs \
+            apps/desktop/release/linux-unpacked/lobehub-desktop \
+            desktop-verification
+
+      - name: Prepare portable archive and Arch package recipe
+        env:
+          DESKTOP_VERSION: ${{ steps.version.outputs.version }}
+          DESKTOP_RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: node scripts/selfHosting/prepareDesktopRelease.mjs desktop-release
+
+      - name: Upload verified installers
+        uses: actions/upload-artifact@v6
+        with:
+          name: desktop-linux-x64
+          path: desktop-release/
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload startup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: desktop-linux-verification
+          path: |
+            desktop-verification/*.json
+            desktop-verification/*.png
+            desktop-verification/*.log
+            desktop-verification/*.patch
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Record resource peak
+        if: always()
+        run: |
+          cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events /sys/fs/cgroup/memory.swap.peak
+          df -h .
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified installers
+        uses: actions/download-artifact@v7
+        with:
+          name: desktop-linux-x64
+          path: desktop-release
+
+      - name: Publish self-use prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DESKTOP_VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd desktop-release
+          sha256sum --check SHA256SUMS
+          cat > "$RUNNER_TEMP/desktop-release-notes.md" <<'NOTES'
+          Linux x86-64 self-use build from the v2.3.9-based self-use branch.
+
+          The packaged app was started under Xvfb with a fresh profile; its app://renderer page and visible content were checked, and a screenshot was captured. This does not verify NAS login, existing desktop data, or real model requests.
+
+          PKGBUILD repackages the attached deb for Arch Linux and removes the Debian updater marker, following the existing AUR packaging approach. No package has been installed on the user's machine.
+
+          The portable tar.gz also omits the package-type marker. Application identity follows the upstream baseline; use a separate profile when testing alongside an existing installation. Core OTA is unconfigured for this build.
+
+          See build-info.json for the exact source, build version and verification outcome, and SHA256SUMS for file integrity.
+          NOTES
+          gh release create "$RELEASE_TAG" ./* \
+            --repo "$GH_REPO" --target "$GITHUB_SHA" --prerelease \
+            --title "LobeHub Desktop $DESKTOP_VERSION - Linux x64 self-use" \
+            --notes-file "$RUNNER_TEMP/desktop-release-notes.md"
+

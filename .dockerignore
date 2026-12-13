@@ -13,3 +13,6 @@ npm-debug.log
 **/.env*
 deploy
 data
+desktop-release
+desktop-verification
+.desktop-portable-*

@@ -164,6 +164,11 @@ docs/superpowers/
 # Local Ryugi artifacts and specifications
 .ryugi/
 .artideck/
+
+# Self-use desktop build artifacts and isolated verification profiles
+/desktop-release/
+/desktop-verification/
+/.desktop-portable-*/
 docs/ryugi/
 .heerogeneous-tracing
 
