@@ -125,6 +125,16 @@ jobs:
             apps/desktop/release/linux-unpacked/lobehub-desktop \
             desktop-verification
 
+      - name: Preserve packaged candidate on verification failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: desktop-linux-candidate
+          path: apps/desktop/release/*.deb
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 1
+
       - name: Prepare portable archive and Arch package recipe
         env:
           DESKTOP_VERSION: ${{ steps.version.outputs.version }}

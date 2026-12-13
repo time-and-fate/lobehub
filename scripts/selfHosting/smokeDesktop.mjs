@@ -40,6 +40,8 @@ let socket;
 let nextId = 0;
 const pending = new Map();
 const errors = [];
+let target;
+let page;
 
 const call = (method, params = {}) =>
   new Promise((resolve, reject) => {
@@ -63,7 +65,6 @@ const call = (method, params = {}) =>
 
 try {
   const deadline = Date.now() + 120000;
-  let target;
   while (Date.now() < deadline) {
     if (launchError) throw launchError;
     if (child.exitCode !== null || child.signalCode !== null) {
@@ -74,7 +75,11 @@ try {
         signal: AbortSignal.timeout(2000),
       });
       const targets = await response.json();
-      target = targets.find((entry) => entry.type === 'page' && entry.url.startsWith('app://renderer'));
+      target = targets.find((entry) => {
+        if (entry.type !== 'page' || !entry.url.startsWith('app://renderer')) return false;
+        const pathname = new URL(entry.url).pathname;
+        return !pathname.startsWith('/overlay') && !pathname.startsWith('/popup');
+      });
       if (target) break;
     } catch {
       // The debug endpoint is not available until Chromium starts.
@@ -102,7 +107,6 @@ try {
   await call('Runtime.enable');
   await call('Page.enable');
 
-  let page;
   while (Date.now() < deadline) {
     const result = await call('Runtime.evaluate', {
       expression: `JSON.stringify({
@@ -130,6 +134,20 @@ try {
   );
   console.log(`Packaged renderer loaded: ${page.url}`);
   console.log(`Visible text: ${page.text.slice(0, 400)}`);
+} catch (error) {
+  fs.writeFileSync(
+    path.join(output, 'startup-failure.json'),
+    JSON.stringify({ error: String(error), target: target?.url, page, rendererExceptions: errors }, null, 2),
+  );
+  if (socket?.readyState === WebSocket.OPEN) {
+    try {
+      const screenshot = await call('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(output, 'renderer-failure.png'), Buffer.from(screenshot.data, 'base64'));
+    } catch {
+      // Preserve the launch log even if the renderer no longer responds.
+    }
+  }
+  throw error;
 } finally {
   socket?.close();
   for (const request of pending.values()) request.reject(new Error('Renderer test ended.'));
@@ -148,4 +166,3 @@ try {
   }
   fs.closeSync(logfile);
 }
-
