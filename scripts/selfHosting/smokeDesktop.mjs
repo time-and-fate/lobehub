@@ -137,12 +137,19 @@ try {
 } catch (error) {
   fs.writeFileSync(
     path.join(output, 'startup-failure.json'),
-    JSON.stringify({ error: String(error), target: target?.url, page, rendererExceptions: errors }, null, 2),
+    JSON.stringify(
+      { error: String(error), target: target?.url, page, rendererExceptions: errors },
+      null,
+      2,
+    ),
   );
   if (socket?.readyState === WebSocket.OPEN) {
     try {
       const screenshot = await call('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(output, 'renderer-failure.png'), Buffer.from(screenshot.data, 'base64'));
+      fs.writeFileSync(
+        path.join(output, 'renderer-failure.png'),
+        Buffer.from(screenshot.data, 'base64'),
+      );
     } catch {
       // Preserve the launch log even if the renderer no longer responds.
     }

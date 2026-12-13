@@ -1,4 +1,4 @@
-# NAS 自用分支
+# LobeHub 自用分支
 
 本分支以官方 `v2.3.9` 为基线。`origin` 指向 `time-and-fate/lobehub`，`upstream` 指向官方仓库。自用开发和发布使用 `self-use` 分支；升级上游版本时先验证，再合并到此分支。
 
@@ -33,7 +33,16 @@ GitHub 新建的 container package 默认是私有的，公开源码仓库不会
 
 ## NAS 部署
 
-NAS 的 Compose、`.env`、密钥和数据保存在源码仓库以外，不上传 GitHub，也不传入 CI。运行时继续使用现有配置；构建镜像无需 NAS 的密钥。
+NAS 的 Compose、`.env`、密钥和数据保存在源码仓库以外，不上传 GitHub，也不传入 CI。构建镜像无需 NAS 的密钥。
+
+当前采用单文件方案：直接将原 Compose 中 `lobe`、`fts-search-reindex`、`fts-search-sync` 的 `image` 改成同一个已验证镜像，平时继续使用原来的 Compose 命令。用户已完成该切换并反馈初步可用。
+
+```sh
+docker compose pull lobe
+docker compose up -d --no-deps lobe
+```
+
+例如使用 `ghcr.io/time-and-fate/lobehub:2.3.9-self` 可以跟进这个基线上的后续发布；使用完整 digest 可以固定到特定产物。
 
 本地 workspace 的 `deploy/compose.self-use.yml` 仅覆盖应用镜像，可与原文件叠加，默认固定本次已验证 digest，也可用 `LOBE_IMAGE` 选择其他已验证镜像。启用全文搜索重建或同步时，相应服务也使用同一镜像。
 
@@ -48,3 +57,26 @@ docker compose -f docker-compose.yml -f compose.self-use.yml up -d --no-deps lob
 切换前备份数据库和对象存储，并保留原密钥。启动器会自动迁移数据库；跨版本回退还需要匹配的数据备份。CI 的空数据库检查不替代 NAS 旧数据兼容性、上传、登录和真实模型请求验证。
 
 这次是构建与发布工具链变更，没有修改产品行为，因此不另行创建产品 acceptance 报告。运行记录和镜像摘要作为发布验证依据。
+
+## Linux 桌面自用构建
+
+2026-12-13 已发布首份 Linux x64 基线桌面版 **2.3.9-self.desktop.3.1**：
+
+- [安装包、portable 包和 PKGBUILD](https://github.com/time-and-fate/lobehub/releases/tag/desktop-v2.3.9-self.desktop.3.1)
+- [通过的构建、启动检查和发布记录](https://github.com/time-and-fate/lobehub/actions/runs/49121481507)
+- 产物源码提交：`cf25c59a0c93bba2d52fc7683fd7341a72261258`。
+
+**Build self-use desktop Linux** 工作流独立于 NAS 镜像发布，仅手动触发，目标为 Arch 本机所用的 Linux x86-64。它不需要官方 Cloud 私有仓库、NAS 的配置或桌面账户信息。
+
+在 `self-use` 分支运行该工作流，会生成带 `self.desktop` 后缀的版本。构建容器限制为 2 核、13 GiB 内存、内存加 swap 17 GiB；使用 Node 24.16.0、Bun 1.4.5，以及仓库声明的 pnpm。根项目和桌面独立 workspace 分别安装依赖，桌面安装使用已提交的 lockfile。
+
+流程先构建 Linux x64 `.deb`，再在全新配置目录中启动打包后的程序，检查 `app://renderer` 页面、可见内容并截图。通过后才发布到本 fork 的 GitHub prerelease。发布资产包括：
+
+- Linux x64 `.deb`，用于与现有 AUR 方式一致的重新打包。
+- portable `.tar.gz`，可解压运行。
+- 本地 `PKGBUILD`，已填入该版本的下载地址和 SHA-256。
+- `SHA256SUMS`、`build-info.json`、许可证和图标。
+
+Arch 配方使用 `lobehub-desktop-self-use-bin` 包名，与官方 AUR 包声明冲突；应用名称、安装路径和 profile 身份沿用基线。配方和 portable 包均移除 Debian 更新 marker，由包管理方式负责整包更新。Core OTA 未配置 feed 和公钥。本流程不向公共 AUR 提交，也不自动替换本机安装。
+
+下载对应版本的 `PKGBUILD` 后，可在独立目录执行 `makepkg` 生成 Arch 包，再自行决定何时安装。初次验证或与已有程序并存运行时，应使用独立 profile；本轮启动检查不代表 NAS 登录、旧桌面数据和真实模型请求已验证。
