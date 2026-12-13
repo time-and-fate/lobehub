@@ -69,7 +69,7 @@ sha256sums=('${digest(deb)}'
             '${digest('lobehub-desktop.png')}')
 
 package() {
-  bsdtar -xOf "$srcdir/${deb}" 'data.tar.*' | bsdtar -xf - -C "$pkgdir"
+  bsdtar -xOf "$srcdir/${deb}" 'data.tar.*' | bsdtar --no-same-owner -xf - -C "$pkgdir"
   rm -f "$pkgdir/opt/LobeHub/resources/package-type"
   install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$srcdir/lobehub-desktop.png" "$pkgdir/usr/share/icons/hicolor/32x32/apps/lobehub-desktop.png"
