@@ -72,7 +72,10 @@ docker run --detach --name "$app_name" --network "$smoke_name" \
   --env "REDIS_URL=redis://$redis_name:6379" --env REDIS_TLS=0 \
   --env APP_URL=http://localhost:3210 \
   --env AUTH_SECRET=smoke-only-auth-secret-not-for-deployment \
-  --env KEY_VAULTS_SECRET=smoke-only-key-vaults-secret-not-for-deployment \
+  --env KEY_VAULTS_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY= \
+  --env S3_ENDPOINT=http://object-storage-not-used:9000 \
+  --env S3_BUCKET=smoke-only --env S3_ACCESS_KEY_ID=smoke-only \
+  --env S3_SECRET_ACCESS_KEY=smoke-only --env S3_ENABLE_PATH_STYLE=1 \
   --env ENABLE_AGENT_GATEWAY=0 \
   "$image" >/dev/null
 
@@ -81,6 +84,7 @@ test -n "$port"
 app_url="http://127.0.0.1:$port"
 echo "Waiting for application HTTP port $port."
 app_ready=false
+server_errors=0
 for _ in $(seq 1 120); do
   if [ "$(docker inspect --format '{{.State.Running}}' "$app_name")" != true ]; then
     break
@@ -88,7 +92,13 @@ for _ in $(seq 1 120); do
   status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "$app_url/")" || status=000
   case "$status" in
     200|301|302|303|307|308) app_ready=true; break ;;
+    5??) server_errors=$((server_errors + 1)) ;;
+    *) server_errors=0 ;;
   esac
+  if [ "$server_errors" -ge 5 ]; then
+    echo "Application repeatedly returned HTTP $status." >&2
+    exit 1
+  fi
   sleep 2
 done
 test "$app_ready" = true
