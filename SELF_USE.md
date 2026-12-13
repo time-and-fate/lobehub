@@ -60,11 +60,11 @@ docker compose -f docker-compose.yml -f compose.self-use.yml up -d --no-deps lob
 
 ## Linux 桌面自用构建
 
-2026-12-13 已发布首份 Linux x64 基线桌面版 **2.3.9-self.desktop.3.1**：
+2026-12-13 已发布 Linux x64 基线桌面版 **2.3.9-self.desktop.4.1**，包含本机 Arch 重新打包所需的配方修正：
 
-- [安装包、portable 包和 PKGBUILD](https://github.com/time-and-fate/lobehub/releases/tag/desktop-v2.3.9-self.desktop.3.1)
-- [通过的构建、启动检查和发布记录](https://github.com/time-and-fate/lobehub/actions/runs/49121481507)
-- 产物源码提交：`cf25c59a0c93bba2d52fc7683fd7341a72261258`。
+- [安装包、portable 包和 PKGBUILD](https://github.com/time-and-fate/lobehub/releases/tag/desktop-v2.3.9-self.desktop.4.1)
+- [通过的构建、启动检查和发布记录](https://github.com/time-and-fate/lobehub/actions/runs/49123050687)
+- 产物源码提交：`7795aa43aa3ae339546373d20ae1a10d0f644053`。
 
 **Build self-use desktop Linux** 工作流独立于 NAS 镜像发布，仅手动触发，目标为 Arch 本机所用的 Linux x86-64。它不需要官方 Cloud 私有仓库、NAS 的配置或桌面账户信息。
 
@@ -78,5 +78,7 @@ docker compose -f docker-compose.yml -f compose.self-use.yml up -d --no-deps lob
 - `SHA256SUMS`、`build-info.json`、许可证和图标。
 
 Arch 配方使用 `lobehub-desktop-self-use-bin` 包名，与官方 AUR 包声明冲突；应用名称、安装路径和 profile 身份沿用基线。配方和 portable 包均移除 Debian 更新 marker，由包管理方式负责整包更新。Core OTA 未配置 feed 和公钥。本流程不向公共 AUR 提交，也不自动替换本机安装。
+
+本轮已在 Arch 本机使用发布的原始 PKGBUILD 生成 `2.3.9_self.desktop.4.1-1` 安装包，归档路径、root 归属、程序与启动链接检查通过，未执行安装。
 
 下载对应版本的 `PKGBUILD` 后，可在独立目录执行 `makepkg` 生成 Arch 包，再自行决定何时安装。初次验证或与已有程序并存运行时，应使用独立 profile；本轮启动检查不代表 NAS 登录、旧桌面数据和真实模型请求已验证。
