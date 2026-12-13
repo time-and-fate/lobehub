@@ -26,7 +26,6 @@ jobs:
       RAYON_NUM_THREADS: '2'
       CARGO_BUILD_JOBS: '2'
       MAKEFLAGS: -j2
-      npm_config_jobs: '2'
       pnpm_config_child_concurrency: '1'
       UPDATE_CHANNEL: stable
       UPDATE_SERVER_URL: ''
@@ -54,6 +53,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Trust the mounted checkout in the build container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse --show-toplevel
+
       - name: Set up Node, pnpm and Bun
         uses: ./.github/actions/setup-env
         with:
@@ -61,7 +65,8 @@ jobs:
           bun-version: 1.4.5
 
       - name: Cache pnpm store
-        uses: actions/cache@v4
+        id: pnpm_cache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/pnpm-store
           key: self-use-desktop-linux-v1-${{ hashFiles('package.json', 'pnpm-workspace.yaml', 'apps/desktop/package.json', 'apps/desktop/pnpm-lock.yaml', 'packages/*/package.json', 'patches/*.patch') }}
@@ -76,6 +81,13 @@ jobs:
           sed -i '/^electron_mirror=/d; /^electron_builder_binaries_mirror=/d' apps/desktop/.npmrc
           npm run install-isolated --prefix=apps/desktop -- --frozen-lockfile
 
+      - name: Save installed dependency store
+        if: steps.pnpm_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/pnpm-store
+          key: ${{ steps.pnpm_cache.outputs.cache-primary-key }}
+
       - name: Set self-use desktop version
         id: version
         run: |
@@ -89,8 +101,10 @@ jobs:
       - name: Check build helpers
         run: |
           mkdir -p desktop-verification
-          bun run check --lint scripts/selfHosting/smokeDesktop.mjs scripts/selfHosting/prepareDesktopRelease.mjs
+          check_status=0
+          bun run check --lint scripts/selfHosting/smokeDesktop.mjs scripts/selfHosting/prepareDesktopRelease.mjs || check_status=$?
           git diff -- scripts/selfHosting > desktop-verification/check-autofix.patch
+          exit "$check_status"
 
       - name: Build desktop application
         run: npm run build:main --prefix=apps/desktop
