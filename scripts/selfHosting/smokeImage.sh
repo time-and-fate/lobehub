@@ -11,6 +11,7 @@ cleanup() {
   result=$?
   trap - EXIT
   if [ "$result" -ne 0 ]; then
+    docker inspect --format '{{json .State}}' "$app_name" 2>/dev/null || true
     docker logs --tail 100 "$app_name" 2>/dev/null || true
     docker logs --tail 40 "$postgres_name" 2>/dev/null || true
   fi
@@ -19,6 +20,7 @@ cleanup() {
   exit "$result"
 }
 trap cleanup EXIT
+trap 'echo "Smoke check failed at line $LINENO" >&2' ERR
 
 docker pull "$image"
 docker run --rm --memory 512m --cpus 1 --entrypoint node "$image" -e '
@@ -52,13 +54,16 @@ docker run --detach --name "$redis_name" --network "$smoke_name" \
 
 database_ready=false
 for _ in $(seq 1 90); do
-  if docker exec "$postgres_name" pg_isready --username postgres --dbname lobehub >/dev/null 2>&1; then
+  # The bootstrap postmaster accepts Unix sockets before initialization finishes.
+  # Only the final postmaster accepts TCP connections used by the application.
+  if docker exec "$postgres_name" pg_isready --host 127.0.0.1 --username postgres --dbname lobehub >/dev/null 2>&1; then
     database_ready=true
     break
   fi
   sleep 2
 done
 test "$database_ready" = true
+echo 'Database accepts TCP connections.'
 
 # These credentials exist only for this disposable local test stack.
 docker run --detach --name "$app_name" --network "$smoke_name" \
@@ -72,7 +77,9 @@ docker run --detach --name "$app_name" --network "$smoke_name" \
   "$image" >/dev/null
 
 port="$(docker port "$app_name" 3210/tcp | head -1 | cut -d: -f2)"
+test -n "$port"
 app_url="http://127.0.0.1:$port"
+echo "Waiting for application HTTP port $port."
 app_ready=false
 for _ in $(seq 1 120); do
   if [ "$(docker inspect --format '{{.State.Running}}' "$app_name")" != true ]; then
