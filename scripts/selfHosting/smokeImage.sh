@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+image="${1:?Usage: smokeImage.sh IMAGE}"
+smoke_name="lobehub-smoke-${GITHUB_RUN_ID:-$$}-${GITHUB_RUN_ATTEMPT:-1}"
+postgres_name="${smoke_name}-postgres"
+redis_name="${smoke_name}-redis"
+app_name="${smoke_name}-app"
+
+cleanup() {
+  result=$?
+  trap - EXIT
+  if [ "$result" -ne 0 ]; then
+    docker logs --tail 100 "$app_name" 2>/dev/null || true
+    docker logs --tail 40 "$postgres_name" 2>/dev/null || true
+  fi
+  docker rm --force --volumes "$app_name" "$postgres_name" "$redis_name" >/dev/null 2>&1 || true
+  docker network rm "$smoke_name" >/dev/null 2>&1 || true
+  exit "$result"
+}
+trap cleanup EXIT
+
+docker pull "$image"
+docker run --rm --memory 512m --cpus 1 --entrypoint node "$image" -e '
+  const fs = require("node:fs");
+  const required = [
+    "/app/server.js", "/app/startServer.js", "/app/docker.cjs",
+    "/app/migrations/meta/_journal.json",
+    "/app/dist/file-parse-worker/fileParseWorker.mjs",
+    "/app/public/_spa", "/app/public/_spa-share", "/app/public/_spa-workbench",
+    "/app/fts-search-elasticsearch-reindex.cjs",
+    "/app/fts-search-elasticsearch-sync.cjs",
+    "/app/fts-search-ineligible-message-cleanup.cjs",
+    "/app/fts-search-pg-search-cleanup.cjs",
+  ];
+  for (const file of required) {
+    if (!fs.existsSync(file)) throw new Error(`Missing runtime artifact: ${file}`);
+  }
+  for (const name of ["pg", "drizzle-orm/node-postgres", "@neondatabase/serverless"]) {
+    require.resolve(name, { paths: ["/app"] });
+  }
+  console.log("Runtime artifacts and database dependencies are present.");
+'
+
+docker network create "$smoke_name" >/dev/null
+docker run --detach --name "$postgres_name" --network "$smoke_name" \
+  --memory 2g --cpus 1 --tmpfs /var/lib/postgresql/data:rw,size=2g \
+  --env POSTGRES_DB=lobehub --env POSTGRES_PASSWORD=smoke-only-password \
+  paradedb/paradedb:latest-pg17 >/dev/null
+docker run --detach --name "$redis_name" --network "$smoke_name" \
+  --memory 256m --cpus 1 redis:7-alpine >/dev/null
+
+database_ready=false
+for _ in $(seq 1 90); do
+  if docker exec "$postgres_name" pg_isready --username postgres --dbname lobehub >/dev/null 2>&1; then
+    database_ready=true
+    break
+  fi
+  sleep 2
+done
+test "$database_ready" = true
+
+# These credentials exist only for this disposable local test stack.
+docker run --detach --name "$app_name" --network "$smoke_name" \
+  --memory 3g --cpus 2 --publish 127.0.0.1::3210 \
+  --env "DATABASE_URL=postgresql://postgres:smoke-only-password@$postgres_name:5432/lobehub" \
+  --env "REDIS_URL=redis://$redis_name:6379" --env REDIS_TLS=0 \
+  --env APP_URL=http://localhost:3210 \
+  --env AUTH_SECRET=smoke-only-auth-secret-not-for-deployment \
+  --env KEY_VAULTS_SECRET=smoke-only-key-vaults-secret-not-for-deployment \
+  --env ENABLE_AGENT_GATEWAY=0 \
+  "$image" >/dev/null
+
+port="$(docker port "$app_name" 3210/tcp | head -1 | cut -d: -f2)"
+app_url="http://127.0.0.1:$port"
+app_ready=false
+for _ in $(seq 1 120); do
+  if [ "$(docker inspect --format '{{.State.Running}}' "$app_name")" != true ]; then
+    break
+  fi
+  status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "$app_url/")" || status=000
+  case "$status" in
+    200|301|302|303|307|308) app_ready=true; break ;;
+  esac
+  sleep 2
+done
+test "$app_ready" = true
+curl --fail --silent --show-error --max-time 15 "$app_url/api/auth/get-session" | \
+  python3 -c 'import json,sys; session=json.load(sys.stdin); assert session is None or session == {}, session; print("Auth API responds to an anonymous session request.")'
+docker logs "$app_name" 2>&1 | grep -F 'database migration pass.' >/dev/null
+echo 'Fresh database migrations and HTTP startup checks passed.'

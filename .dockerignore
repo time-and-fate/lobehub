@@ -7,3 +7,9 @@ npm-debug.log
 .github
 *.md
 .env.example
+
+# Runtime configuration must never enter a published build context.
+.env*
+**/.env*
+deploy
+data
