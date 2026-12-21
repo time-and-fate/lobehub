@@ -24,7 +24,7 @@ import {
   tracer as agentRuntimeTracer,
 } from '@lobechat/observability-otel/modules/agent-runtime';
 import type { ChatToolPayload } from '@lobechat/types';
-import { RequestTrigger } from '@lobechat/types';
+import { RequestTrigger, resolveMemoryToolPermission } from '@lobechat/types';
 
 import { AgentModel } from '@/database/models/agent';
 import { AgentOperationModel } from '@/database/models/agentOperation';
@@ -372,7 +372,9 @@ export class ServerToolTransport implements ToolTransport {
               evalMemory: context.state.plan?.eval?.memory,
               isEval: context.state.origin?.trigger === RequestTrigger.Eval,
               memoryEffort: context.state.world?.agent?.chatConfig?.memory?.effort,
-              memoryToolPermission: context.state.world?.agent?.chatConfig?.memory?.toolPermission,
+              memoryToolPermission: resolveMemoryToolPermission(
+                context.state.world?.agent?.chatConfig,
+              ),
               messageId: context.state.origin?.sourceMessageId,
               operationId,
               projectId: context.state.origin?.projectId,

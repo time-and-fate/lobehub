@@ -144,22 +144,26 @@ describe('agentByIdSelectors', () => {
       expect(agentByIdSelectors.getAgentEnableModeById('agent-1')(state)).toBe(true);
     });
 
-    it('normalizes legacy enableAgentMode=false to agent mode while preserving custom system agents', () => {
+    it('takes an agent out of Agent mode for a manual config and for a custom system agent', () => {
       const state = createState({
         agentMap: {
-          'legacy-chat': {
-            chatConfig: { enableAgentMode: false },
-          },
+          'manual-chat': { chatConfig: { enableAgentMode: false, toolMode: 'chat' } },
+          // An older row that only carries the flag.
+          'manual-legacy': { chatConfig: { enableAgentMode: false } },
           'verify-custom': {
             chatConfig: { enableAgentMode: false, toolMode: 'custom' },
           },
         },
       });
 
-      expect(agentByIdSelectors.getAgentModeById('legacy-chat')(state)).toBe('auto');
-      expect(agentByIdSelectors.getAgentEnableModeById('legacy-chat')(state)).toBe(true);
-      expect(agentByIdSelectors.getAgentModeById('verify-custom')(state)).toBeUndefined();
-      expect(agentByIdSelectors.getAgentEnableModeById('verify-custom')(state)).toBe(false);
+      for (const id of ['manual-chat', 'manual-legacy', 'verify-custom']) {
+        expect(agentByIdSelectors.getAgentModeById(id)(state)).toBeUndefined();
+        expect(agentByIdSelectors.getAgentEnableModeById(id)(state)).toBe(false);
+      }
+      // Only the two manual agents are in manual mode.
+      expect(agentByIdSelectors.isManualModeById('manual-chat')(state)).toBe(true);
+      expect(agentByIdSelectors.isManualModeById('manual-legacy')(state)).toBe(true);
+      expect(agentByIdSelectors.isManualModeById('verify-custom')(state)).toBe(false);
     });
   });
 

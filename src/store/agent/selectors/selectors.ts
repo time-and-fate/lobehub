@@ -14,6 +14,7 @@ import {
   type AgentProfile,
   getActivePluginIds,
   getWorkingDirEffectivePath,
+  isManualModeConfig,
   type KnowledgeItem,
   KnowledgeType,
   type LobeAgentConfig,
@@ -28,6 +29,7 @@ import { globalAgentContextManager } from '@/helpers/GlobalAgentContextManager';
 import { filterToolIds } from '@/helpers/toolFilters';
 
 import { type AgentStoreState } from '../initialState';
+import { isOutOfAgentModeConfig } from './agentMode';
 import { builtinAgentSelectors } from './builtinAgentSelectors';
 
 // ==========   Meta   ============== //
@@ -306,20 +308,21 @@ const openingMessage = (s: AgentStoreState) => currentAgentConfig(s)?.openingMes
 
 /**
  * Get current agent's mode.
- * User-facing agents always run in Agent mode; only focused `toolMode: 'custom'`
- * builtin system agents with explicit `enableAgentMode: false` opt out.
+ * `undefined` for every config that is out of Agent mode: a manual-mode agent
+ * (self-use branch) and a focused `toolMode: 'custom'` builtin system agent
+ * with explicit `enableAgentMode: false`.
  */
-const currentAgentMode = (s: AgentStoreState): AgentMode | undefined => {
-  const chatConfig = currentAgentConfig(s)?.chatConfig;
-  return chatConfig?.toolMode === 'custom' && chatConfig.enableAgentMode === false
-    ? undefined
-    : 'auto';
-};
+const currentAgentMode = (s: AgentStoreState): AgentMode | undefined =>
+  isOutOfAgentModeConfig(currentAgentConfig(s)?.chatConfig) ? undefined : 'auto';
 
 /**
  * Check if current agent mode is enabled
  */
 const isAgentModeEnabled = (s: AgentStoreState): boolean => currentAgentMode(s) !== undefined;
+
+/** Whether the current agent runs in manual mode (self-use branch). */
+const isManualMode = (s: AgentStoreState): boolean =>
+  isManualModeConfig(currentAgentConfig(s)?.chatConfig);
 
 /**
  * Get current agent's runtime env config
@@ -441,6 +444,7 @@ export const agentSelectors = {
   isAgentModeEnabled,
   isCurrentAgentExternal,
   isCurrentAgentHeterogeneous,
+  isManualMode,
   openingMessage,
   openingQuestions,
 };

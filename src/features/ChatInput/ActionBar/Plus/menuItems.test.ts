@@ -26,7 +26,13 @@ vi.mock('@/store/agent', () => ({
       agentMap: { agt_home: { chatConfig: { disabledCredentialKeys: ['reports'] } } },
     }),
 }));
-vi.mock('@/store/agent/selectors', () => ({ agentSelectors: { isAgentModeEnabled: () => true } }));
+const agentMode = vi.hoisted(() => ({ isAgentModeEnabled: true, isManualMode: false }));
+vi.mock('@/store/agent/selectors', () => ({
+  agentSelectors: {
+    isAgentModeEnabled: () => agentMode.isAgentModeEnabled,
+    isManualMode: () => agentMode.isManualMode,
+  },
+}));
 vi.mock('@/store/serverConfig', () => ({
   featureFlagsSelectors: () => ({ enableKnowledgeBase: true }),
   useServerConfigStore: (selector: (state: object) => unknown) => selector({}),
@@ -81,5 +87,32 @@ describe('Plus menu items', () => {
       'typo',
       'params',
     ]);
+  });
+
+  // ROOT CAUSE: the Tools row was gated on Agent mode alone, so a manual-mode
+  // agent had no way to reach the popover that lists — and switches — its tools.
+  it('keeps the Tools row for a manual-mode agent and drops the vault row', () => {
+    agentMode.isAgentModeEnabled = false;
+    agentMode.isManualMode = true;
+
+    const { result } = renderHook(() => useMainPlusMenuItems({ close: vi.fn() }));
+
+    expect(rowKeys(result.current)).toEqual([
+      'attachments',
+      'tools',
+      'skills',
+      'set-topic-goal',
+      'typo',
+      'params',
+    ]);
+  });
+
+  it('offers no Tools row outside both modes', () => {
+    agentMode.isAgentModeEnabled = false;
+    agentMode.isManualMode = false;
+
+    const { result } = renderHook(() => useMainPlusMenuItems({ close: vi.fn() }));
+
+    expect(rowKeys(result.current)).not.toContain('tools');
   });
 });

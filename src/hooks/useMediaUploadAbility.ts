@@ -52,8 +52,14 @@ export const useMediaUploadAbility = (model: string, provider: string, agentId?:
     ),
   );
   const fallbackConfigured = !!(multimodalUnderstanding?.model && multimodalUnderstanding.provider);
+  // The fallback runs through a builtin tool that a manual-mode agent's run
+  // does not have (self-use branch), so only what the model itself supports can
+  // be uploaded there.
+  const hasFallback = useAgentStore(
+    (s) => !agentId || !agentByIdSelectors.isManualModeById(agentId)(s),
+  );
   const fallbackAbility = getMultimodalUnderstandingMediaAbility({
-    enableMultimodalUnderstanding,
+    enableMultimodalUnderstanding: enableMultimodalUnderstanding && hasFallback,
     fallbackConfigured,
     fallbackModelAbilities: fallbackModel?.abilities,
     supportToolUse,

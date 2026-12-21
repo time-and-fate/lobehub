@@ -1,5 +1,5 @@
 import { type UserMemoryEffort } from '@lobechat/types';
-import { Center, Divider, Flexbox, Icon } from '@lobehub/ui';
+import { Center, Divider, Flexbox, Icon, Segmented } from '@lobehub/ui';
 import { BrainOffIcon } from '@lobehub/ui/icons';
 import { cssVar } from '@lobehub/ui/stylex/cssVar.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import LevelSlider from '@/features/ModelSwitchPanel/components/ControlsForm/LevelSlider';
 import { usePermission } from '@/hooks/usePermission';
 import { useAgentStore } from '@/store/agent';
-import { chatConfigByIdSelectors } from '@/store/agent/selectors';
+import { agentByIdSelectors, chatConfigByIdSelectors } from '@/store/agent/selectors';
 import { densityTokens } from '@/styles/density.stylex';
 
 import { useAgentId } from '../../hooks/useAgentId';
@@ -142,6 +142,59 @@ export const MemoryEffortControl = memo<{ showDivider?: boolean }>(({ showDivide
 });
 
 MemoryEffortControl.displayName = 'MemoryEffortControl';
+
+/**
+ * Whether the model may add to or change the user's memory through the memory
+ * tool. Manual mode (self-use branch) starts read-only, so its memory row
+ * offers the choice here; Agent mode keeps the read-write default and shows
+ * nothing. Hidden while memory is off, like the effort control above it.
+ */
+export const MemoryPermissionControl = memo(() => {
+  const { t } = useTranslation('chat');
+  const agentId = useAgentId();
+  const { updateAgentChatConfig } = useUpdateAgentConfig();
+  const isEnabled = useMemoryEnabled(agentId);
+  const isManualMode = useAgentStore((s) =>
+    agentId ? agentByIdSelectors.isManualModeById(agentId)(s) : false,
+  );
+  const permission = useAgentStore((s) =>
+    chatConfigByIdSelectors.getMemoryToolPermissionById(agentId)(s),
+  );
+  const { allowed: canCreate } = usePermission('create_content');
+
+  if (!isEnabled || !isManualMode) return null;
+
+  return (
+    <Flexbox horizontal align={'center'} gap={16} padding={8}>
+      <Flexbox flex={1} gap={4} style={{ minWidth: 100 }}>
+        <div {...stylex.props(styles.title)}>{t('memory.permission.title')}</div>
+        <div {...stylex.props(styles.description)}>{t('memory.permission.desc')}</div>
+      </Flexbox>
+      <Segmented
+        disabled={!canCreate}
+        size={'small'}
+        value={permission}
+        options={[
+          { label: t('memory.permission.readOnly'), value: 'read-only' },
+          { label: t('memory.permission.readWrite'), value: 'read-write' },
+        ]}
+        onChange={(value) => updateAgentChatConfig({ memory: { toolPermission: value } })}
+      />
+    </Flexbox>
+  );
+});
+
+MemoryPermissionControl.displayName = 'MemoryPermissionControl';
+
+/** What the memory capability's settings show: its effort, and in manual mode its write access. */
+export const MemoryCapabilityPanel = memo<{ showDivider?: boolean }>(({ showDivider = true }) => (
+  <>
+    <MemoryEffortControl showDivider={showDivider} />
+    <MemoryPermissionControl />
+  </>
+));
+
+MemoryCapabilityPanel.displayName = 'MemoryCapabilityPanel';
 
 const Controls = memo(() => {
   const { t } = useTranslation('chat');

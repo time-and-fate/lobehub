@@ -21,6 +21,7 @@ vi.mock('@/store/agent/selectors', () => ({
     getAgencyConfigById: (_id: string) => (s: { heterogeneousType?: string }) =>
       s.heterogeneousType ? { heterogeneousProvider: { type: s.heterogeneousType } } : undefined,
     getAgentEnableModeById: (_id: string) => (s: { enableMode?: boolean }) => !!s.enableMode,
+    isManualModeById: (_id: string) => (s: { manualMode?: boolean }) => !!s.manualMode,
     isAgentHeterogeneousById: (_id: string) => (s: { heterogeneous?: boolean }) =>
       !!s.heterogeneous,
   },
@@ -68,7 +69,7 @@ describe('useMediaUploadAbility', () => {
     mockedUseModelSupportToolUse.mockReturnValue(false);
     // Default: no agent-mode bypass (plain chat).
     mockedUseAgentStore.mockImplementation((selector: any) =>
-      selector({ enableMode: false, heterogeneous: false } as any),
+      selector({ enableMode: false, heterogeneous: false, manualMode: false } as any),
     );
     mockedUseAiInfraStore.mockImplementation((selector) =>
       selector({ enabledAiModels: [] } as any),
@@ -154,6 +155,38 @@ describe('useMediaUploadAbility', () => {
 
     expect(result.current.canUploadAudio).toBe(false);
     expect(result.current.canUploadImage).toBe(false);
+    expect(result.current.canUploadVideo).toBe(false);
+  });
+
+  it('should not count the multimodal fallback for a manual-mode agent', () => {
+    mockedUseModelSupportToolUse.mockReturnValue(true);
+    mockedUseModelSupportVision.mockImplementation((id) => id === 'model');
+    mockedUseAiInfraStore.mockImplementation((selector) =>
+      selector({
+        enabledAiModels: [
+          {
+            abilities: { audio: true, video: true, vision: true },
+            id: 'fallback-model',
+            providerId: 'fallback-provider',
+          },
+        ],
+      } as any),
+    );
+    mockedUseServerConfigStore.mockImplementation((selector) =>
+      selector({
+        enableMultimodalUnderstanding: true,
+        multimodalUnderstanding: { model: 'fallback-model', provider: 'fallback-provider' },
+      } as any),
+    );
+    mockedUseAgentStore.mockImplementation((selector: any) =>
+      selector({ enableMode: false, heterogeneous: false, manualMode: true } as any),
+    );
+
+    const { result } = renderHook(() => useMediaUploadAbility('model', 'provider', 'agent-1'));
+
+    // What the model supports itself is still uploadable; the fallback is not.
+    expect(result.current.canUploadAudio).toBe(false);
+    expect(result.current.canUploadImage).toBe(true);
     expect(result.current.canUploadVideo).toBe(false);
   });
 

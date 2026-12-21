@@ -10,21 +10,11 @@ import {
   upsertPluginMode,
 } from '@lobechat/types';
 import type { ItemType } from '@lobehub/ui';
-import { Avatar, confirmModal, Icon, Popover, Tag, Tooltip } from '@lobehub/ui';
+import { Avatar, confirmModal, Icon, Popover, Tag } from '@lobehub/ui';
 import { McpIcon, SkillsIcon } from '@lobehub/ui/icons';
 import * as stylex from '@stylexjs/stylex';
 import isEqual from 'fast-deep-equal';
-import {
-  BadgeCheck,
-  Ban,
-  Check,
-  MoreHorizontal,
-  Package,
-  Settings,
-  Trash2,
-  Wrench,
-  Zap,
-} from 'lucide-react';
+import { Ban, Check, MoreHorizontal, Package, Settings, Trash2, Wrench, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,7 +46,7 @@ import { useAgentId } from '../../hooks/useAgentId';
 import { useEffectiveModel } from '../../hooks/useEffectiveModel';
 import { useUpdateAgentConfig } from '../../hooks/useUpdateAgentConfig';
 import { closeToolDetailPopovers } from '../components/useDetailPopoverState';
-import { MemoryEffortControl } from '../Memory/Controls';
+import { MemoryCapabilityPanel } from '../Memory/Controls';
 import { useMemoryEnabled } from '../Memory/useMemoryEnabled';
 import { SearchAdvancedControls } from '../Search/Controls';
 import { useAgentMenuConnectors, useUnpinDeletedConnector } from './agentMenuConnectors';
@@ -67,6 +57,8 @@ import { DETAIL_ICON_SIZE, SKILL_ICON_SIZE } from './constants';
 import { resolveImplicitMode } from './librarySkillPolicy';
 import LobehubSkillIcon from './LobehubSkillIcon';
 import LobehubSkillServerItem from './LobehubSkillServerItem';
+import { collectManualModeToolIds } from './manualMode';
+import { officialTag } from './officialTag';
 import PrivateConnectorTag from './PrivateConnectorTag';
 import SkillRow from './SkillRow';
 import ToolItemDetailPopover from './ToolItemDetailPopover';
@@ -75,12 +67,6 @@ import { useActivationSets } from './useActivationSets';
 import { useCliConnectorItems } from './useCliConnectorItems';
 import { styles } from './useControls.styles';
 import { usePluginRowUninstall } from './usePluginRowUninstall';
-
-const officialTag = (
-  <Tooltip placement={'top'} title={'LobeHub'}>
-    <Tag color={'success'} icon={<Icon icon={BadgeCheck} />} size={'small'} />
-  </Tooltip>
-);
 
 type SkillPolicyMode = 'auto' | 'disabled';
 
@@ -176,6 +162,10 @@ export const useControls = ({
   const discoverBuiltins = useAgentStore(
     (s) =>
       resolveToolMode(agentByIdSelectors.getAgentConfigById(agentId)(s)?.chatConfig) === 'agent',
+  );
+  // Manual mode (self-use branch) lists only the rows a manual run may use; see `manualMode.ts`.
+  const isManualMode = useAgentStore(
+    (s) => !!agentId && agentByIdSelectors.isManualModeById(agentId)(s),
   );
   const { connectedConnectorIds, connectorIds, disabledIdSet, optInIds } = useActivationSets(
     agentId,
@@ -847,7 +837,7 @@ export const useControls = ({
         {
           enabled: isMemoryCapabilityEnabled,
           manifest: MemoryManifest,
-          panelExtra: <MemoryEffortControl />,
+          panelExtra: <MemoryCapabilityPanel />,
           supportedModes: CAPABILITY_MODES,
         },
         {
@@ -1050,6 +1040,13 @@ export const useControls = ({
     seenSkillKeys.add(key);
     return true;
   });
+  const manualModeToolIds = collectManualModeToolIds({
+    connectors: customConnectors,
+    plugins: [...communityPlugins, ...customPlugins],
+  });
+  const offeredSkillItems = isManualMode
+    ? allSkillItems.filter((item) => manualModeToolIds.has(String(item.key)))
+    : allSkillItems;
   const filterBySearch = (items: SkillMenuItem[]) => {
     if (!normalizedSearchKeyword) return items;
 
@@ -1065,11 +1062,11 @@ export const useControls = ({
   const capabilityDisabledItems = capabilityItems.filter((item) =>
     disabledCapabilityIds.has(String(item.key)),
   );
-  const activeSkillItems = allSkillItems.filter((item) => !disabledIdSet.has(String(item.key)));
+  const activeSkillItems = offeredSkillItems.filter((item) => !disabledIdSet.has(String(item.key)));
   const allAutoItems = [...capabilityAutoItems, ...activeSkillItems];
   const allDisabledItems = [
     ...capabilityDisabledItems,
-    ...allSkillItems.filter((item) => disabledIdSet.has(String(item.key))),
+    ...offeredSkillItems.filter((item) => disabledIdSet.has(String(item.key))),
   ];
   const autoItems = filterBySearch(allAutoItems);
   const disabledItems = filterBySearch(allDisabledItems);
@@ -1170,7 +1167,7 @@ export const useControls = ({
     autoCount: allAutoItems.length,
     enabledSections,
     // Stable inventory order: toggling a checkbox must not move its row.
-    toolOptions: [...capabilityItems, ...allSkillItems].map((item) => ({
+    toolOptions: [...capabilityItems, ...offeredSkillItems].map((item) => ({
       canDisable: !!item.canDisable,
       enabled: allAutoItems.includes(item),
       group: communityGroupChildren.includes(item)

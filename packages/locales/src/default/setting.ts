@@ -5263,6 +5263,14 @@ When I am ___, I need ___
   'tools.lobehubSkill.providers.vercel.readme':
     'Connect to Vercel to manage your deployments, monitor project status, and control your infrastructure. Deploy applications, check build logs, manage environment variables, and scale your projects through conversational AI.',
 
+  'tools.mode.agent': 'Agent',
+  'tools.mode.agentDesc':
+    'The agent finds and activates tools, skills and an execution environment on its own.',
+  'tools.mode.manual': 'Manual',
+  'tools.mode.manualDesc':
+    'Only the tools turned on here are offered: the capability tools and your MCP. No skills, no execution environment.',
+  'tools.mode.title': 'Tool mode',
+
   'tools.notInstalled': 'Not installed',
   'tools.notInstalledWarning':
     'This tool is not currently installed, which may affect agent functionality.',

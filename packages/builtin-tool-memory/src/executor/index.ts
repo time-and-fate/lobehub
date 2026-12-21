@@ -12,7 +12,7 @@ import type {
   QueryTaxonomyOptionsParams,
   SearchMemoryParams,
 } from '@lobechat/types';
-import { BaseExecutor } from '@lobechat/types';
+import { BaseExecutor, resolveMemoryToolPermission } from '@lobechat/types';
 import type { z } from 'zod';
 
 import { userMemoryService } from '@/services/userMemory';
@@ -42,7 +42,7 @@ class MemoryExecutor extends BaseExecutor<typeof MemoryApiName> {
       ? chatConfigByIdSelectors.getChatConfigById(agentId)(state)
       : agentChatConfigSelectors.currentChatConfig(state);
 
-    return chatConfig?.memory?.toolPermission === 'read-only' ? 'read-only' : 'read-write';
+    return resolveMemoryToolPermission(chatConfig);
   };
 
   private ensureWritable = (agentId?: string) => {

@@ -2026,6 +2026,11 @@ export default {
   'memory.off.title': 'Disable memory tool',
   'memory.on.desc': 'Allow AI to actively search and manage your memories during conversation.',
   'memory.on.title': 'Enable memory tool',
+  'memory.permission.desc':
+    'Read-only lets the model search your memory without adding to or changing it.',
+  'memory.permission.readOnly': 'Read only',
+  'memory.permission.readWrite': 'Read & write',
+  'memory.permission.title': 'Memory access',
   'memory.title': 'Memory',
   'sandboxStorage.persistentUpsell': 'Persistent working directory',
   'sandboxStorage.setUpEnvironmentDesc': 'A persistent directory lives in an environment',

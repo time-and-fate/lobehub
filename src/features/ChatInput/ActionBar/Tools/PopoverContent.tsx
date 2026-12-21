@@ -13,6 +13,7 @@ import { densityTokens } from '@/styles/density.stylex';
 
 import { useAgentId } from '../../hooks/useAgentId';
 import { ScrollSignalProvider } from './ScrollSignalContext';
+import { ToolModeSwitch } from './ToolModeSwitch';
 import ToolsList from './ToolsList';
 
 const styles = stylex.create({
@@ -77,6 +78,7 @@ const PopoverContent = memo<PopoverContentProps>(
     return (
       <Flexbox gap={0}>
         <div {...stylex.props(styles.header)}>{header}</div>
+        <ToolModeSwitch />
         <ScrollSignalProvider
           style={{
             maxHeight: 'min(50vh, 480px)',

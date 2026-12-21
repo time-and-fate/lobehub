@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { LobeAgentChatConfig } from './chatConfig';
 import {
+  agentToolModeMarkers,
   isManualModeConfig,
   normalizeAgentChatConfigMode,
+  resolveMemoryToolPermission,
   resolveToolMode,
   toManualModeConfig,
   withConversationMode,
@@ -123,5 +125,64 @@ describe('withConversationMode', () => {
       toolMode: 'custom',
     });
     expect(withConversationMode(builtin)).toBe(builtin);
+  });
+});
+
+describe('agentToolModeMarkers', () => {
+  const stored: LobeAgentChatConfig = {
+    enableAgentMode: true,
+    memory: { enabled: true },
+    searchMode: 'auto',
+    toolMode: 'agent',
+  };
+
+  it('is a patch that switches an agent to manual mode and keeps the rest', () => {
+    expect({ ...stored, ...agentToolModeMarkers('manual') }).toEqual({
+      enableAgentMode: false,
+      memory: { enabled: true },
+      searchMode: 'auto',
+      toolMode: 'chat',
+    });
+  });
+
+  it('switches a manual agent back to Agent mode', () => {
+    expect(agentToolModeMarkers('agent')).toEqual({ enableAgentMode: true, toolMode: 'agent' });
+  });
+
+  it('writes markers that resolve to the mode asked for', () => {
+    expect(resolveToolMode(agentToolModeMarkers('manual'))).toBe('chat');
+    expect(resolveToolMode(agentToolModeMarkers('agent'))).toBe('agent');
+  });
+});
+
+describe('resolveMemoryToolPermission', () => {
+  it('defaults to read-only in manual mode, for either stored form', () => {
+    for (const chatConfig of [
+      { enableAgentMode: false, toolMode: 'chat' as const },
+      { enableAgentMode: false },
+    ]) {
+      expect(resolveMemoryToolPermission(chatConfig)).toBe('read-only');
+      expect(resolveMemoryToolPermission({ ...chatConfig, memory: { enabled: true } })).toBe(
+        'read-only',
+      );
+    }
+  });
+
+  it('defaults to read-write in every other mode', () => {
+    expect(resolveMemoryToolPermission({})).toBe('read-write');
+    expect(resolveMemoryToolPermission({ toolMode: 'agent' })).toBe('read-write');
+    expect(resolveMemoryToolPermission({ toolMode: 'custom' })).toBe('read-write');
+    expect(resolveMemoryToolPermission(undefined)).toBe('read-write');
+  });
+
+  it('honours the permission the config states', () => {
+    const manual = { enableAgentMode: false, toolMode: 'chat' as const };
+
+    expect(
+      resolveMemoryToolPermission({ ...manual, memory: { toolPermission: 'read-write' } }),
+    ).toBe('read-write');
+    expect(resolveMemoryToolPermission({ memory: { toolPermission: 'read-only' } })).toBe(
+      'read-only',
+    );
   });
 });

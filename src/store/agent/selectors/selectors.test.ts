@@ -151,17 +151,18 @@ describe('agentSelectors', () => {
       expect(agentSelectors.isAgentModeEnabled(state)).toBe(true);
     });
 
-    it('normalizes legacy enableAgentMode=false to agent mode while preserving custom system agents', () => {
-      const legacyState = createState({
+    it('takes the agent out of Agent mode for a manual config and for a custom system agent', () => {
+      const manualState = createState({
         activeAgentId: 'agent-1',
         agentMap: {
           'agent-1': {
-            chatConfig: { enableAgentMode: false },
+            chatConfig: { enableAgentMode: false, toolMode: 'chat' },
           },
         },
       });
-      expect(agentSelectors.currentAgentMode(legacyState)).toBe('auto');
-      expect(agentSelectors.isAgentModeEnabled(legacyState)).toBe(true);
+      expect(agentSelectors.currentAgentMode(manualState)).toBeUndefined();
+      expect(agentSelectors.isAgentModeEnabled(manualState)).toBe(false);
+      expect(agentSelectors.isManualMode(manualState)).toBe(true);
 
       const customState = createState({
         activeAgentId: 'verify',
@@ -173,6 +174,7 @@ describe('agentSelectors', () => {
       });
       expect(agentSelectors.currentAgentMode(customState)).toBeUndefined();
       expect(agentSelectors.isAgentModeEnabled(customState)).toBe(false);
+      expect(agentSelectors.isManualMode(customState)).toBe(false);
     });
   });
 

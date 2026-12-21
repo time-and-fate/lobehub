@@ -6,6 +6,7 @@ import {
 import {
   type DeviceExecutionTarget,
   type LobeAgentChatConfig,
+  resolveMemoryToolPermission,
   type RuntimeEnvMode,
 } from '@lobechat/types';
 
@@ -66,6 +67,10 @@ const isMemoryToolEnabledById = (agentId: string) => (s: AgentStoreState) =>
 const getMemoryToolEffortById = (agentId: string) => (s: AgentStoreState) =>
   getChatConfigById(agentId)(s).memory?.effort ?? 'medium';
 
+/** The memory tool's write access, with the default of the agent's mode applied. */
+const getMemoryToolPermissionById = (agentId: string) => (s: AgentStoreState) =>
+  resolveMemoryToolPermission(getChatConfigById(agentId)(s));
+
 const getRuntimeEnvConfigById = (agentId: string) => (s: AgentStoreState) =>
   getChatConfigById(agentId)(s).runtimeEnv;
 
@@ -117,6 +122,7 @@ export const chatConfigByIdSelectors = {
   getRuntimeEnvConfigById,
   getMemoryToolConfigById,
   getMemoryToolEffortById,
+  getMemoryToolPermissionById,
   getRuntimeModeById,
   getSearchFCModelById,
   getSearchModeById,

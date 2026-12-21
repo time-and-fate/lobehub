@@ -72,6 +72,29 @@ export const withConversationMode = (
   return { ...normalized, enableAgentMode: true, toolMode: 'agent' };
 };
 
+/** The two modes a user switches their agent between. */
+export type AgentToolMode = 'agent' | 'manual';
+
+/**
+ * The mode markers to write for `mode`. They are a chatConfig patch: whatever
+ * else the config holds — search, memory, its tool list — stays as it is.
+ */
+export const agentToolModeMarkers = (mode: AgentToolMode): ChatConfigModeMarkers =>
+  mode === 'manual'
+    ? { enableAgentMode: false, toolMode: 'chat' }
+    : { enableAgentMode: true, toolMode: 'agent' };
+
+/**
+ * The write access of the memory tool. An unset `memory.toolPermission` means
+ * read-only in manual mode (self-use branch) and read-write in every other mode.
+ */
+export const resolveMemoryToolPermission = (
+  chatConfig:
+    Pick<LobeAgentChatConfig, 'enableAgentMode' | 'memory' | 'toolMode'> | undefined | null,
+): 'read-only' | 'read-write' =>
+  chatConfig?.memory?.toolPermission ??
+  (isManualModeConfig(chatConfig) ? 'read-only' : 'read-write');
+
 /** The runtime-mode tool gate (`cloud` / `local` / `none`) of an execution target. */
 export const executionTargetToRuntimeMode = (target: DeviceExecutionTarget): RuntimeEnvMode => {
   switch (target) {

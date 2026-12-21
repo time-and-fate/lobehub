@@ -81,6 +81,7 @@ vi.mock('@/store/agent/selectors', () => ({
   agentByIdSelectors: {
     getAgentConfigById: () => () => ({ plugins: mocks.plugins }),
     getAgentPluginsById: () => () => mocks.checked,
+    isManualModeById: () => () => false,
   },
   chatConfigByIdSelectors: {
     getSearchModeById: () => () => 'off',

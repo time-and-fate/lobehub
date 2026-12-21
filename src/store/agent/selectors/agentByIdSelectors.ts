@@ -15,6 +15,7 @@ import {
   getActivePluginIds,
   getOptedInPluginIds,
   getWorkingDirEffectivePath,
+  isManualModeConfig,
   type LobeAgentAgencyConfig,
   type LobeAgentTTSConfig,
   type RuntimeEnvConfig,
@@ -24,6 +25,7 @@ import { resolveTargetDeviceId } from '@/helpers/agentWorkingDirectory';
 import { globalAgentContextManager } from '@/helpers/GlobalAgentContextManager';
 
 import { type AgentStoreState } from '../initialState';
+import { isOutOfAgentModeConfig } from './agentMode';
 import { agentSelectors } from './selectors';
 
 /**
@@ -108,29 +110,31 @@ const hasAgentConfigInScope =
 
 /**
  * Get agent mode by agentId.
- * User-facing agents always run in Agent mode; only focused `toolMode: 'custom'`
- * builtin system agents with explicit `enableAgentMode: false` opt out.
+ * `undefined` for every config that is out of Agent mode: a manual-mode agent
+ * (self-use branch) and a focused `toolMode: 'custom'` builtin system agent
+ * with explicit `enableAgentMode: false`.
  */
 const getAgentModeById =
   (agentId: string) =>
   (s: AgentStoreState): AgentMode | undefined => {
     const chatConfig = agentSelectors.getAgentConfigById(agentId)(s)?.chatConfig;
-    return chatConfig?.toolMode === 'custom' && chatConfig.enableAgentMode === false
-      ? undefined
-      : 'auto';
+    return isOutOfAgentModeConfig(chatConfig) ? undefined : 'auto';
   };
 
 /**
  * Check if agent mode is enabled by agentId.
- * Always true for user-facing agents (including legacy `enableAgentMode: false` rows);
- * only `toolMode: 'custom'` builtin system agents with `enableAgentMode: false` opt out.
+ * False for every config that is out of Agent mode; see `getAgentModeById`.
  */
 const getAgentEnableModeById =
   (agentId: string) =>
-  (s: AgentStoreState): boolean => {
-    const chatConfig = agentSelectors.getAgentConfigById(agentId)(s)?.chatConfig;
-    return !(chatConfig?.toolMode === 'custom' && chatConfig.enableAgentMode === false);
-  };
+  (s: AgentStoreState): boolean =>
+    !isOutOfAgentModeConfig(agentSelectors.getAgentConfigById(agentId)(s)?.chatConfig);
+
+/** Whether the agent runs in manual mode (self-use branch), for either stored form of its markers. */
+const isManualModeById =
+  (agentId: string) =>
+  (s: AgentStoreState): boolean =>
+    isManualModeConfig(agentSelectors.getAgentConfigById(agentId)(s)?.chatConfig);
 
 /**
  * Get runtime env config by agentId
@@ -292,5 +296,6 @@ export const agentByIdSelectors = {
   isAgentNotFoundById,
   isAgentShareModelRestrictionExemptById,
   isAgentSystemRoleAppliedById,
+  isManualModeById,
   isWorkspaceAgentById,
 };

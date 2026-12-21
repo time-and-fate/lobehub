@@ -417,6 +417,54 @@ describe('chatConfigByIdSelectors', () => {
     });
   });
 
+  describe('getMemoryToolPermissionById', () => {
+    it('should default to read-only for a manual-mode agent and read-write otherwise', () => {
+      const state = createState({
+        agentMap: {
+          'agent-agent': { chatConfig: { enableAgentMode: true, toolMode: 'agent' } },
+          'agent-legacy': { chatConfig: { enableAgentMode: false } },
+          'agent-manual': { chatConfig: { enableAgentMode: false, toolMode: 'chat' } },
+          'agent-unset': {},
+        },
+      });
+
+      expect(chatConfigByIdSelectors.getMemoryToolPermissionById('agent-manual')(state)).toBe(
+        'read-only',
+      );
+      expect(chatConfigByIdSelectors.getMemoryToolPermissionById('agent-legacy')(state)).toBe(
+        'read-only',
+      );
+      expect(chatConfigByIdSelectors.getMemoryToolPermissionById('agent-agent')(state)).toBe(
+        'read-write',
+      );
+      expect(chatConfigByIdSelectors.getMemoryToolPermissionById('agent-unset')(state)).toBe(
+        'read-write',
+      );
+    });
+
+    it('should return the stored choice in either mode', () => {
+      const state = createState({
+        agentMap: {
+          'agent-manual': {
+            chatConfig: {
+              enableAgentMode: false,
+              memory: { toolPermission: 'read-write' },
+              toolMode: 'chat',
+            },
+          },
+          'agent-agent': { chatConfig: { memory: { toolPermission: 'read-only' } } },
+        },
+      });
+
+      expect(chatConfigByIdSelectors.getMemoryToolPermissionById('agent-manual')(state)).toBe(
+        'read-write',
+      );
+      expect(chatConfigByIdSelectors.getMemoryToolPermissionById('agent-agent')(state)).toBe(
+        'read-only',
+      );
+    });
+  });
+
   describe('getSearchFCModelById', () => {
     it('should return searchFCModel from config when explicitly set', () => {
       const state = createState({

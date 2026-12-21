@@ -8,7 +8,7 @@ import { Settings2Icon } from 'lucide-react';
 import { memo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { MemoryEffortControl } from '@/features/ChatInput/ActionBar/Memory/Controls';
+import { MemoryCapabilityPanel } from '@/features/ChatInput/ActionBar/Memory/Controls';
 import {
   SearchAdvancedControls,
   useSearchAdvancedVisibility,
@@ -58,7 +58,7 @@ const MemorySettingsSlot = ({ enabled }: { enabled: boolean }) => {
 
   return (
     <SettingsSlot
-      content={<MemoryEffortControl showDivider={false} />}
+      content={<MemoryCapabilityPanel showDivider={false} />}
       title={t('tools.builtins.configure')}
     />
   );

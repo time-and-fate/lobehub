@@ -234,7 +234,10 @@ const useConversationPlusMenuItems = ({
   const { enableKnowledgeBase } = useServerConfigStore(featureFlagsSelectors);
 
   const { model, provider } = useEffectiveModel(agentId);
-  const isAgentModeEnabled = useAgentStore(agentSelectors.isAgentModeEnabled);
+  const [isAgentModeEnabled, isManualMode] = useAgentStore((s) => [
+    agentSelectors.isAgentModeEnabled(s),
+    agentSelectors.isManualMode(s),
+  ]);
   const [showRightPanel, workingSidebarTab, openWorkingSidebar, toggleRightPanel] = useGlobalStore(
     (s) => [
       systemStatusSelectors.showRightPanel(s),
@@ -272,8 +275,10 @@ const useConversationPlusMenuItems = ({
   }, [close, isParamsPanelActive, openWorkingSidebar, toggleRightPanel]);
 
   return useMemo<ActionDropdownMenuItems>(() => {
+    // Manual mode (self-use branch) has the Tools popover as its control panel,
+    // so the route to it stays; it is also where the mode is switched.
     const toolsItems: ActionDropdownMenuItems =
-      isAgentModeEnabled && enableFC ? [toolsMenuItem] : [];
+      (isAgentModeEnabled || isManualMode) && enableFC ? [toolsMenuItem] : [];
 
     // Memory and web search are activation entries of the Tools popover now: they
     // live in its "Auto" group, can be disabled there, and carry their own settings,
@@ -282,10 +287,11 @@ const useConversationPlusMenuItems = ({
     // does not require resource-edit permission or model function calling.
     // The vault attaches a saved credential to this message by reference, which the run
     // uses through the credentials tool; like skills, it needs no resource-edit permission.
+    // A manual run has no credentials tool, so the entry would do nothing there.
     const coreItems: ActionDropdownMenuItems = [
       ...(canConfigureResource ? toolsItems : []),
       skillsMenuItem,
-      vaultMenuItem,
+      ...(isManualMode ? [] : [vaultMenuItem]),
     ];
 
     // Formatting toolbar is always available; advanced params only when the
@@ -347,6 +353,7 @@ const useConversationPlusMenuItems = ({
     goalItems,
     handleToggleParams,
     isAgentModeEnabled,
+    isManualMode,
     isParamsPanelActive,
     knowledgeEnabledCount,
     knowledgeFooter,
