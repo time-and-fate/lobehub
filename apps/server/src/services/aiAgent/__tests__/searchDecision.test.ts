@@ -42,7 +42,7 @@ describe('resolveServerSearchDecision', () => {
   });
 
   it.each(['supergrok', 'openrouter'])(
-    'uses %s provider search for an unlisted model',
+    'uses %s provider search beside the web browsing tool for an unlisted model',
     (provider) => {
       const result = resolveServerSearchDecision({
         builtinModels: [],
@@ -53,7 +53,7 @@ describe('resolveServerSearchDecision', () => {
 
       expect(result.isProviderHasBuiltinSearch).toBe(true);
       expect(result.useModelSearch).toBe(true);
-      expect(result.useApplicationBuiltinSearchTool).toBe(false);
+      expect(result.useApplicationBuiltinSearchTool).toBe(true);
     },
   );
 
@@ -67,7 +67,7 @@ describe('resolveServerSearchDecision', () => {
     });
 
     expect(result.useModelSearch).toBe(true);
-    expect(result.useApplicationBuiltinSearchTool).toBe(false);
+    expect(result.useApplicationBuiltinSearchTool).toBe(true);
   });
 
   it('infers internal search for a remotely discovered model', () => {
@@ -80,15 +80,41 @@ describe('resolveServerSearchDecision', () => {
     });
 
     expect(result.useModelSearch).toBe(true);
-    expect(result.useApplicationBuiltinSearchTool).toBe(false);
+    expect(result.useApplicationBuiltinSearchTool).toBe(true);
   });
 
-  it('disables both routes when search mode is off', () => {
+  it('turns the web browsing tool off while the model search of a model that cannot stop searching stays on', () => {
     const result = resolveServerSearchDecision({
       builtinModels: [],
       chatConfig: { searchMode: 'off', useModelBuiltinSearch: true },
       model: 'remote-model',
       modelSearchImpl: 'internal',
+      provider: 'custom-provider',
+    });
+
+    expect(result.useModelSearch).toBe(true);
+    expect(result.useApplicationBuiltinSearchTool).toBe(false);
+  });
+
+  it('uses the selected model search alone when web browsing is off', () => {
+    const result = resolveServerSearchDecision({
+      builtinModels: [],
+      chatConfig: { searchMode: 'off', useModelBuiltinSearch: true },
+      model: 'remote-model',
+      modelSearchImpl: 'params',
+      provider: 'custom-provider',
+    });
+
+    expect(result.useModelSearch).toBe(true);
+    expect(result.useApplicationBuiltinSearchTool).toBe(false);
+  });
+
+  it('uses neither route when web browsing is off and the model search is not selected', () => {
+    const result = resolveServerSearchDecision({
+      builtinModels: [],
+      chatConfig: { searchMode: 'off' },
+      model: 'remote-model',
+      modelSearchImpl: 'params',
       provider: 'custom-provider',
     });
 

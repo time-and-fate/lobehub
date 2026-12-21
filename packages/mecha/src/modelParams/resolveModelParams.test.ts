@@ -462,6 +462,15 @@ describe('resolveModelParams', () => {
       );
       expect(off.resolvedExtendParams?.enabledSearch).toBeUndefined();
     });
+
+    it('emits enabledSearch for the model search while the web browsing tool is off', async () => {
+      const result = await resolveModelParams(
+        request({ searchDecision: { enabledSearch: false, useModelSearch: true } }),
+        providers(),
+      );
+
+      expect(result.resolvedExtendParams).toMatchObject({ enabledSearch: true });
+    });
   });
 });
 

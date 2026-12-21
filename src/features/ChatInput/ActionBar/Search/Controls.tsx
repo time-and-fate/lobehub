@@ -4,7 +4,7 @@ import { cssVar } from '@lobehub/ui/stylex/cssVar.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { type LucideIcon } from 'lucide-react';
 import { SparkleIcon } from 'lucide-react';
-import { memo, useEffect } from 'react';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePermission } from '@/hooks/usePermission';
@@ -18,7 +18,7 @@ import { useAgentId } from '../../hooks/useAgentId';
 import { useEffectiveModel } from '../../hooks/useEffectiveModel';
 import { useUpdateAgentConfig } from '../../hooks/useUpdateAgentConfig';
 import FCSearchModel from './FCSearchModel';
-import ModelBuiltinSearch from './ModelBuiltinSearch';
+import ModelBuiltinSearch, { useIsModelSearchLocked } from './ModelBuiltinSearch';
 
 const styles = stylex.create({
   active: { backgroundColor: cssVar.colorFillTertiary, backgroundImage: 'none' },
@@ -92,10 +92,6 @@ const Item = memo<NetworkOption>(({ value, description, icon, label }) => {
 export const useSearchAdvancedVisibility = () => {
   const agentId = useAgentId();
   const { model, provider } = useEffectiveModel(agentId);
-  const [useModelBuiltinSearch, searchMode] = useAgentStore((s) => [
-    chatConfigByIdSelectors.getUseModelBuiltinSearchById(agentId)(s),
-    chatConfigByIdSelectors.getChatConfigById(agentId)(s).searchMode,
-  ]);
 
   const supportFC = useAiInfraStore(aiModelSelectors.isModelSupportToolUse(model, provider));
   const isProviderHasBuiltinSearchConfig = useAiInfraStore(
@@ -104,21 +100,21 @@ export const useSearchAdvancedVisibility = () => {
   const isModelHasBuiltinSearchConfig = useAiInfraStore(
     aiModelSelectors.isModelHasBuiltinSearchConfig(model, provider),
   );
-  const isModelBuiltinSearchInternal = useAiInfraStore(
-    aiModelSelectors.isModelBuiltinSearchInternal(model, provider),
-  );
   const modelBuiltinSearchImpl = useAiInfraStore(
     aiModelSelectors.modelBuiltinSearchImpl(model, provider),
   );
+  const isModelSearchLocked = useIsModelSearchLocked(model, provider);
 
+  // The model's own search is a switch of its own (self-use branch). It is
+  // offered whenever the model or its provider has one to use, whether or not
+  // the web browsing tool is on; a model that cannot stop searching shows it
+  // locked (see `ModelBuiltinSearch`).
   const showModelBuiltinSearch =
-    searchMode !== 'off' &&
-    !isModelBuiltinSearchInternal &&
-    (isModelHasBuiltinSearchConfig || isProviderHasBuiltinSearchConfig);
+    isModelSearchLocked || isModelHasBuiltinSearchConfig || isProviderHasBuiltinSearchConfig;
 
-  const showFCSearchModel =
-    !supportFC &&
-    (!modelBuiltinSearchImpl || (!isModelBuiltinSearchInternal && !useModelBuiltinSearch));
+  // The helper model serves the web browsing tool, which is the other switch: the
+  // model's own search being on does not put the tool away.
+  const showFCSearchModel = !supportFC && (!modelBuiltinSearchImpl || !isModelSearchLocked);
 
   return {
     hasControls: showModelBuiltinSearch || showFCSearchModel,
@@ -128,10 +124,10 @@ export const useSearchAdvancedVisibility = () => {
 };
 
 /**
- * Search settings that are only meaningful once web search is on: which engine
- * answers (app tool vs the model's built-in search) and which model runs the
- * function-calling search. Extracted so both the Tools popover and the agent
- * Tools settings page can host it cleanly.
+ * The settings of the web browsing capability row: the model's own search, a
+ * switch independent of the row's on/off (self-use branch), and the model that
+ * runs the function-calling search. Extracted so both the Tools popover and the
+ * agent Tools settings page can host it cleanly.
  */
 export const SearchAdvancedControls = memo<{ showDivider?: boolean }>(({ showDivider = true }) => {
   const { allowed: canCreate } = usePermission('create_content');
@@ -152,52 +148,24 @@ SearchAdvancedControls.displayName = 'SearchAdvancedControls';
 
 const Controls = memo(() => {
   const { t } = useTranslation('chat');
-  const agentId = useAgentId();
-  const { updateAgentChatConfig } = useUpdateAgentConfig();
-  const { allowed: canCreate } = usePermission('create_content');
 
-  const { model, provider } = useEffectiveModel(agentId);
-  const searchMode = useAgentStore(
-    (s) => chatConfigByIdSelectors.getChatConfigById(agentId)(s).searchMode,
-  );
-
-  const isModelBuiltinSearchInternal = useAiInfraStore(
-    aiModelSelectors.isModelBuiltinSearchInternal(model, provider),
-  );
-
-  useEffect(() => {
-    if (!canCreate) return;
-    if (isModelBuiltinSearchInternal && (searchMode ?? 'auto') === 'off') {
-      // Auto-correction for a model whose search can't be turned off — the user
-      // didn't touch the toggle, so a rejected write must stay silent instead of
-      // reporting a change they never made (automatic corrections must not trigger phantom save-error toasts).
-      updateAgentChatConfig({ searchMode: 'auto' }, { showErrorMessage: false });
-    }
-  }, [canCreate, isModelBuiltinSearchInternal, searchMode, updateAgentChatConfig]);
-
-  const options: NetworkOption[] = isModelBuiltinSearchInternal
-    ? [
-        {
-          description: t('search.mode.auto.desc'),
-          icon: SparkleIcon,
-          label: t('search.mode.auto.title'),
-          value: 'auto',
-        },
-      ]
-    : [
-        {
-          description: t('search.mode.off.desc'),
-          icon: GlobeOffIcon,
-          label: t('search.mode.off.title'),
-          value: 'off',
-        },
-        {
-          description: t('search.mode.auto.desc'),
-          icon: SparkleIcon,
-          label: t('search.mode.auto.title'),
-          value: 'auto',
-        },
-      ];
+  // The web browsing tool, which every model can do without: a model that
+  // cannot stop searching keeps searching with the tool off, and says so in the
+  // settings below.
+  const options: NetworkOption[] = [
+    {
+      description: t('search.mode.off.desc'),
+      icon: GlobeOffIcon,
+      label: t('search.mode.off.title'),
+      value: 'off',
+    },
+    {
+      description: t('search.mode.auto.desc'),
+      icon: SparkleIcon,
+      label: t('search.mode.auto.title'),
+      value: 'auto',
+    },
+  ];
 
   return (
     <Flexbox gap={4}>

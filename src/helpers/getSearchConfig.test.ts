@@ -79,7 +79,7 @@ describe('getSearchConfig', () => {
     expect(result.useModelSearch).toBe(false);
   });
 
-  it('should prefer model search when available and enabled', () => {
+  it('should use model search beside the web browsing tool when available and enabled', () => {
     vi.mocked(chatConfigByIdSelectors.getChatConfigById).mockReturnValue(
       () =>
         ({
@@ -99,11 +99,11 @@ describe('getSearchConfig', () => {
       isProviderHasBuiltinSearch: true,
       isModelHasBuiltinSearch: false,
       useModelSearch: true,
-      useApplicationBuiltinSearchTool: false,
+      useApplicationBuiltinSearchTool: true,
     });
   });
 
-  it('should use model search when model has builtin search and it is enabled', () => {
+  it('should use both model search and the web browsing tool when the model has builtin search and it is enabled', () => {
     vi.mocked(chatConfigByIdSelectors.getChatConfigById).mockReturnValue(
       () =>
         ({
@@ -123,7 +123,7 @@ describe('getSearchConfig', () => {
       isProviderHasBuiltinSearch: false,
       isModelHasBuiltinSearch: true,
       useModelSearch: true,
-      useApplicationBuiltinSearchTool: false,
+      useApplicationBuiltinSearchTool: true,
     });
   });
 
@@ -151,7 +151,7 @@ describe('getSearchConfig', () => {
     });
   });
 
-  it('should force use model search when searchImpl is internal', () => {
+  it('should always use the model search of an internal model, beside the web browsing tool', () => {
     vi.mocked(chatConfigByIdSelectors.getChatConfigById).mockReturnValue(
       () =>
         ({
@@ -171,7 +171,50 @@ describe('getSearchConfig', () => {
       isProviderHasBuiltinSearch: false,
       isModelHasBuiltinSearch: true,
       useModelSearch: true,
+      useApplicationBuiltinSearchTool: true,
+    });
+  });
+
+  it('should use the model search alone when web browsing is off and it is enabled', () => {
+    vi.mocked(chatConfigByIdSelectors.getChatConfigById).mockReturnValue(
+      () =>
+        ({
+          searchMode: 'off',
+          useModelBuiltinSearch: true,
+        }) as any,
+    );
+
+    vi.mocked(aiInfraSelectors.aiModelSelectors.modelBuiltinSearchImpl).mockReturnValue(
+      () => 'params',
+    );
+
+    const result = getSearchConfig(model, provider);
+
+    expect(result).toEqual({
+      enabledSearch: false,
+      isProviderHasBuiltinSearch: false,
+      isModelHasBuiltinSearch: true,
+      useModelSearch: true,
       useApplicationBuiltinSearchTool: false,
     });
+  });
+
+  it('should keep the model search of an internal model on while web browsing is off', () => {
+    vi.mocked(chatConfigByIdSelectors.getChatConfigById).mockReturnValue(
+      () =>
+        ({
+          searchMode: 'off',
+          useModelBuiltinSearch: false,
+        }) as any,
+    );
+
+    vi.mocked(aiInfraSelectors.aiModelSelectors.modelBuiltinSearchImpl).mockReturnValue(
+      () => 'internal',
+    );
+
+    const result = getSearchConfig(model, provider);
+
+    expect(result.useModelSearch).toBe(true);
+    expect(result.useApplicationBuiltinSearchTool).toBe(false);
   });
 });

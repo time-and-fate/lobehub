@@ -361,8 +361,9 @@ export const resolveModelParams = async (
       })
     : undefined;
   const { searchDecision } = request;
-  const enabledSearch =
-    searchDecision?.enabledSearch && searchDecision.useModelSearch ? true : undefined;
+  // The model's own search; independent of the web browsing tool, which the
+  // tools engine decides (see `resolveSearchDecision`).
+  const enabledSearch = searchDecision?.useModelSearch ? true : undefined;
   const resolvedExtendParams =
     resolvedModelExtendParams || enabledSearch
       ? { ...resolvedModelExtendParams, ...(enabledSearch && { enabledSearch }) }

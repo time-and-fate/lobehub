@@ -93,7 +93,10 @@ export interface ToolRuleRequest {
    * group or page scope); enabled like pinned plugins in agent mode.
    */
   runtimePluginIds?: readonly string[];
-  /** The application's web-browsing tool should serve search for this model. */
+  /**
+   * The application's web-browsing tool is on: the agent's web browsing switch.
+   * It is independent of the model's own search, which the model params carry.
+   */
   useApplicationBuiltinSearchTool?: boolean;
 }
 

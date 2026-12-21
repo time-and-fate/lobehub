@@ -5,18 +5,18 @@ import { resolveModelSearchDefaultSettings, resolveSearchDecision } from './util
 describe('resolveSearchDecision', () => {
   it.each([
     {
-      expected: { application: false, model: false },
+      expected: { application: false, model: true },
       input: { modelSearchImpl: 'internal' as const, searchMode: 'off' as const },
-      name: 'disables every search route when search is off',
+      name: 'keeps the model search that cannot be turned off while web browsing is off',
     },
     {
-      expected: { application: false, model: true },
+      expected: { application: true, model: true },
       input: {
         modelSearchImpl: 'params' as const,
         searchMode: 'on' as const,
         useModelBuiltinSearch: true,
       },
-      name: 'uses model search when supported and selected',
+      name: 'uses both routes when web browsing is on and the model search is selected',
     },
     {
       expected: { application: true, model: false },
@@ -25,22 +25,41 @@ describe('resolveSearchDecision', () => {
         searchMode: 'on' as const,
         useModelBuiltinSearch: false,
       },
-      name: 'uses application search when model search is not selected',
+      name: 'uses the web browsing tool alone when the model search is not selected',
     },
     {
       expected: { application: true, model: false },
       input: { searchMode: 'on' as const, useModelBuiltinSearch: true },
-      name: 'falls back to application search when native search is unsupported',
+      name: 'leaves the model search off when the model has none to offer',
     },
     {
-      expected: { application: false, model: true },
+      expected: { application: true, model: true },
       input: { modelSearchImpl: 'internal' as const, searchMode: 'on' as const },
-      name: 'always uses internal model search while search is enabled',
+      name: 'always uses internal model search, beside the web browsing tool while it is on',
+    },
+    {
+      expected: { application: true, model: true },
+      input: { providerSearchMode: 'internal' as const, searchMode: 'on' as const },
+      name: 'always uses internal provider search, beside the web browsing tool while it is on',
     },
     {
       expected: { application: false, model: true },
-      input: { providerSearchMode: 'internal' as const, searchMode: 'on' as const },
-      name: 'always uses internal provider search while search is enabled',
+      input: {
+        modelSearchImpl: 'tool' as const,
+        searchMode: 'off' as const,
+        useModelBuiltinSearch: true,
+      },
+      name: 'uses the model search alone when web browsing is off',
+    },
+    {
+      expected: { application: false, model: false },
+      input: { modelSearchImpl: 'params' as const, searchMode: 'off' as const },
+      name: 'uses neither route when web browsing is off and the model search is not selected',
+    },
+    {
+      expected: { application: false, model: false },
+      input: { searchMode: 'off' as const },
+      name: 'uses neither route when web browsing is off and nothing offers a search',
     },
   ])('$name', ({ expected, input }) => {
     const result = resolveSearchDecision(input);

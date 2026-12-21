@@ -49,8 +49,16 @@ const getHistoryCountById =
 const getSearchModeById = (agentId: string) => (s: AgentStoreState) =>
   getChatConfigById(agentId)(s).searchMode || 'auto';
 
-const isEnableSearchById = (agentId: string) => (s: AgentStoreState) =>
-  getSearchModeById(agentId)(s) !== 'off';
+/**
+ * Whether the agent can search the web by any route: the web browsing tool, or
+ * the model's own search the agent turned on (an independent switch on this
+ * branch). It reads the stored switches only, not what a model does on its own.
+ */
+const isEnableSearchById = (agentId: string) => (s: AgentStoreState) => {
+  const { searchMode, useModelBuiltinSearch } = getChatConfigById(agentId)(s);
+
+  return searchMode !== 'off' || useModelBuiltinSearch === true;
+};
 
 const getUseModelBuiltinSearchById = (agentId: string) => (s: AgentStoreState) =>
   getChatConfigById(agentId)(s).useModelBuiltinSearch;

@@ -1340,55 +1340,43 @@ describe('ChatService', () => {
         );
       });
 
-      it('should not enable search when searchMode is off', async () => {
+      it('keeps the model search on with web browsing off, and enables nothing when it is not selected', async () => {
         const getChatCompletionSpy = vi.spyOn(chatService, 'getChatCompletion');
-
         const messages = [{ content: 'Search for something', role: 'user' }] as UIChatMessage[];
 
-        // Mock agent store state with search disabled
-        vi.spyOn(chatConfigByIdSelectors, 'getChatConfigById').mockReturnValue(
-          () =>
-            ({
-              searchMode: 'off',
-              useModelBuiltinSearch: true,
-            }) as any,
-        );
+        // Mock AI infra store state - model has parameter-based built-in search,
+        // read once per round below.
+        vi.spyOn(aiModelSelectors, 'modelBuiltinSearchImpl')
+          .mockReturnValueOnce(() => 'params')
+          .mockReturnValueOnce(() => 'params');
+        vi.spyOn(aiModelSelectors, 'isModelHasExtendParams')
+          .mockReturnValueOnce(() => false)
+          .mockReturnValueOnce(() => false);
+        vi.spyOn(toolEngineeringModule, 'createAgentToolsEngine').mockReturnValue({
+          generateToolsDetailed: vi.fn().mockReturnValue({ enabledToolIds: [], tools: [] }),
+        } as any);
 
-        // Mock AI infra store state
-        vi.spyOn(aiModelSelectors, 'modelBuiltinSearchImpl').mockReturnValueOnce(() => 'params');
-        vi.spyOn(aiModelSelectors, 'isModelHasExtendParams').mockReturnValueOnce(() => false);
+        // The model search is its own switch (self-use branch): web browsing
+        // being off no longer turns it off with it.
+        for (const [useModelBuiltinSearch, enabledSearch] of [
+          [true, true],
+          [false, undefined],
+        ] as const) {
+          vi.spyOn(chatConfigByIdSelectors, 'getChatConfigById').mockReturnValue(
+            () => ({ searchMode: 'off', useModelBuiltinSearch }) as any,
+          );
+          getChatCompletionSpy.mockClear();
 
-        // Mock createChatToolsEngine to return tools with web browsing
-        const mockToolsEngine = {
-          generateToolsDetailed: vi.fn().mockReturnValue({
-            tools: [
-              {
-                type: 'function',
-                function: {
-                  name: WebBrowsingManifest.identifier + '____search',
-                  description: 'Search the web',
-                },
-              },
-            ],
-            enabledToolIds: [WebBrowsingManifest.identifier],
-          }),
-        };
-        vi.spyOn(toolEngineeringModule, 'createAgentToolsEngine').mockReturnValue(
-          mockToolsEngine as any,
-        );
+          await chatService.createAssistantMessage({
+            messages,
+            resolvedAgentConfig: createMockResolvedConfig(),
+          });
 
-        await chatService.createAssistantMessage({
-          messages,
-          resolvedAgentConfig: createMockResolvedConfig(),
-        });
-
-        // Verify enabledSearch was not set
-        expect(getChatCompletionSpy).toHaveBeenCalledWith(
-          expect.objectContaining({
-            enabledSearch: undefined,
-          }),
-          expect.anything(),
-        );
+          expect(getChatCompletionSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ enabledSearch }),
+            expect.anything(),
+          );
+        }
       });
     });
 

@@ -2132,11 +2132,15 @@ export default {
   'search.grounding.title': 'Found {{count}} results',
   'search.mode.auto.desc': 'Search the web automatically when needed.',
   'search.mode.auto.title': 'Auto',
-  'search.mode.off.desc': 'Disable web access.',
+  'search.mode.off.desc': 'Turn off the web browsing tool.',
   'search.mode.off.title': 'Off',
   'search.mode.on.desc': 'Always search the web for the latest information.',
   'search.mode.on.title': 'Always on',
   'search.mode.useModelBuiltin': 'Use model built-in web search',
+  'search.mode.useModelBuiltin.desc':
+    'The provider runs the search. Independent of the web browsing tool, so both can be on.',
+  'search.mode.useModelBuiltin.locked':
+    'This model always searches the web on its own; it cannot be turned off.',
   'search.searchModel.desc':
     'The current model does not support function calls, so it needs to be paired with a model that does support function calls for online searching.',
   'search.searchModel.title': 'Search helper model',

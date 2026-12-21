@@ -13,6 +13,7 @@ export interface ResolveSearchDecisionInput {
 }
 
 export interface SearchDecision {
+  /** The web browsing switch (`searchMode`) is on; the same fact as `useApplicationBuiltinSearchTool`. */
   enabledSearch: boolean;
   isModelHasBuiltinSearch: boolean;
   isProviderHasBuiltinSearch: boolean;
@@ -21,7 +22,18 @@ export interface SearchDecision {
 }
 
 /**
- * Resolves the mutually exclusive search route shared by client and server runtimes.
+ * Resolves the two search routes shared by client and server runtimes. On this
+ * branch (self-use) they are independent switches and both can be on:
+ *
+ * - `useApplicationBuiltinSearchTool`: the application's web browsing tool,
+ *   on while the agent's `searchMode` is not `'off'`.
+ * - `useModelSearch`: the provider's own search. It is on for a model or
+ *   provider whose search cannot be turned off, and otherwise exactly when the
+ *   agent turned `useModelBuiltinSearch` on for one that has a search to offer.
+ *
+ * Upstream made the routes mutually exclusive: selecting the model's search
+ * removed the web browsing tool, and switching the tool off switched the
+ * model's search off with it.
  */
 export const resolveSearchDecision = ({
   modelSearchImpl,
@@ -35,15 +47,14 @@ export const resolveSearchDecision = ({
   const isBuiltinSearchInternal =
     modelSearchImpl === 'internal' || providerSearchMode === 'internal';
   const useModelSearch =
-    enabledSearch &&
-    (isBuiltinSearchInternal ||
-      ((isModelHasBuiltinSearch || isProviderHasBuiltinSearch) && !!useModelBuiltinSearch));
+    isBuiltinSearchInternal ||
+    ((isModelHasBuiltinSearch || isProviderHasBuiltinSearch) && useModelBuiltinSearch === true);
 
   return {
     enabledSearch,
     isModelHasBuiltinSearch,
     isProviderHasBuiltinSearch,
-    useApplicationBuiltinSearchTool: enabledSearch && !useModelSearch,
+    useApplicationBuiltinSearchTool: enabledSearch,
     useModelSearch,
   };
 };

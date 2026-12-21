@@ -239,6 +239,18 @@ describe('chatConfigByIdSelectors', () => {
 
       expect(chatConfigByIdSelectors.isEnableSearchById('agent-1')(state)).toBe(true);
     });
+
+    it('should count the model search the agent turned on, with the web browsing tool off', () => {
+      const state = createState({
+        agentMap: {
+          'agent-model-search': { chatConfig: { searchMode: 'off', useModelBuiltinSearch: true } },
+          'agent-none': { chatConfig: { searchMode: 'off', useModelBuiltinSearch: false } },
+        },
+      });
+
+      expect(chatConfigByIdSelectors.isEnableSearchById('agent-model-search')(state)).toBe(true);
+      expect(chatConfigByIdSelectors.isEnableSearchById('agent-none')(state)).toBe(false);
+    });
   });
 
   describe('getUseModelBuiltinSearchById', () => {
