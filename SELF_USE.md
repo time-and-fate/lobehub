@@ -2,12 +2,18 @@
 
 本分支以官方 `v2.3.10` 为基线（2026-12-21 由 `v2.3.9` 升级）。`origin` 指向 `time-and-fate/lobehub`，`upstream` 指向官方仓库。自用开发和发布使用 `self-use` 分支；升级上游版本时先验证，再合并到此分支。
 
-2026-12-13 已完成首个镜像（`v2.3.9` 基线）的构建、隔离启动检查、标签发布和匿名 Docker 拉取验证。
+当前已验证镜像（`v2.3.10` 基线，2026-12-21）：
 
-- [通过的验证记录](https://github.com/time-and-fate/lobehub/actions/runs/49115373935)
-- 镜像源码提交：`0ac6c8f0a1b48bed493a9c853fe9782a4851ce6f`，后续验证脚本与文档修改未重建此镜像。
-- 固定镜像：`ghcr.io/time-and-fate/lobehub@sha256:f6f5a9ffa02404189c5833a8b01ccd8ed5738a0817935a6aac10a9f8b540881d`
-- 当前自用标签：`self-use`、`2.3.9-self`，均指向上述 digest。
+- [通过的构建、验证与发布记录](https://github.com/time-and-fate/lobehub/actions/runs/50701423322)
+- 镜像源码提交：`e446f9e587e391637249c5118ecaae78a1389d3b`，后续文档修改未重建此镜像。
+- 固定镜像：`ghcr.io/time-and-fate/lobehub@sha256:10d09e4d0c2fa6f35b089b3878abf70ae7c2247aad3da33b9a037655de3ad428`
+- 当前自用标签：`self-use`、`2.3.10-self`、`sha-e446f9e587e3`，均指向上述 digest；已用空的 Docker 配置验证匿名完整拉取。
+
+上一个已验证镜像（`v2.3.9` 基线，2026-12-13，保留用于回退）：
+
+- [验证记录](https://github.com/time-and-fate/lobehub/actions/runs/49115373935)
+- 镜像源码提交：`0ac6c8f0a1b48bed493a9c853fe9782a4851ce6f`
+- 固定镜像：`ghcr.io/time-and-fate/lobehub@sha256:f6f5a9ffa02404189c5833a8b01ccd8ed5738a0817935a6aac10a9f8b540881d`，标签 `2.3.9-self` 仍指向它。
 
 ## 构建和发布
 
@@ -58,6 +64,8 @@ docker compose -f docker-compose.yml -f compose.self-use.yml up -d --no-deps lob
 
 切换前备份数据库和对象存储，并保留原密钥。启动器会自动迁移数据库；跨版本回退还需要匹配的数据备份。CI 的空数据库检查不替代 NAS 旧数据兼容性、上传、登录和真实模型请求验证。
 
+从 `2.3.9-self` 升级到 `2.3.10-self` 时，首次启动会执行 0242 到 0249 共 8 个数据库迁移，并有一次助理文档的运行时迁移。上游在这一版移除了对话模式：原来是对话模式的助理会按智能模式运行，并在有在线设备时被路由到设备执行。
+
 自用分支相对上游只包含构建与发布工具链改动，不修改产品行为，因此不另行创建产品 acceptance 报告；升级上游版本带来的产品行为变化以上游发布说明为准。运行记录和镜像摘要作为发布验证依据。
 
 ## Linux 桌面自用构建
@@ -69,6 +77,8 @@ docker compose -f docker-compose.yml -f compose.self-use.yml up -d --no-deps lob
 - 产物源码提交：`7795aa43aa3ae339546373d20ae1a10d0f644053`。
 
 **Build self-use desktop Linux** 工作流独立于 NAS 镜像发布，仅手动触发，目标为 Arch 本机所用的 Linux x86-64。它不需要官方 Cloud 私有仓库、NAS 的配置或桌面账户信息。
+
+基线升级到 `v2.3.10`（2026-12-21）后尚未重建桌面版，已发布的 2.3.9 桌面包可以继续使用。2.3.10 的桌面构建新增了原生依赖 `node-datachannel` 和两个额外的 Vite 构建，重建时需要留意 13 GiB 的内存上限。
 
 在 `self-use` 分支运行该工作流，会生成带 `self.desktop` 后缀的版本。构建容器限制为 2 核、13 GiB 内存、内存加 swap 17 GiB；使用 Node 24.16.0、Bun 1.4.5，以及仓库声明的 pnpm。根项目和桌面独立 workspace 分别安装依赖，桌面安装使用已提交的 lockfile。
 
