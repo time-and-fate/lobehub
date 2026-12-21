@@ -5,6 +5,8 @@ on:
     branches: [self-use]
     paths-ignore:
       - '**/*.md'
+  # Dispatched on another branch, this builds that commit as a `preview-*`
+  # image and leaves the `self-use` tags alone.
   workflow_dispatch:
 
 permissions:
@@ -20,7 +22,7 @@ env:
 
 jobs:
   publish:
-    if: github.repository == 'time-and-fate/lobehub' && github.ref == 'refs/heads/self-use'
+    if: github.repository == 'time-and-fate/lobehub' && (github.ref == 'refs/heads/self-use' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -57,6 +59,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "candidate=$image:$tag" >> "$GITHUB_OUTPUT"
           echo "sha=$image:sha-$short_sha" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" != "refs/heads/self-use" ]; then
+            echo "preview=$image:preview-${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up bounded BuildKit
         id: buildx
@@ -122,19 +127,26 @@ jobs:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE_VERSION: ${{ steps.image.outputs.version }}
           IMAGE_SHA: ${{ steps.image.outputs.sha }}
+          PREVIEW_TAG: ${{ steps.image.outputs.preview }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE_NAME:self-use" \
-            --tag "$IMAGE_NAME:$IMAGE_VERSION-self" \
-            --tag "$IMAGE_SHA" \
-            "$IMAGE_NAME@$IMAGE_DIGEST"
+          promote_tags=(--tag "$IMAGE_SHA")
+          moving_tags="none (preview build of $GITHUB_REF_NAME)"
+          if [ "$GITHUB_REF" = "refs/heads/self-use" ]; then
+            promote_tags+=(--tag "$IMAGE_NAME:self-use" --tag "$IMAGE_NAME:$IMAGE_VERSION-self")
+            moving_tags="$IMAGE_NAME:self-use"
+          fi
+          if [ -n "$PREVIEW_TAG" ]; then
+            promote_tags+=(--tag "$PREVIEW_TAG")
+          fi
+          docker buildx imagetools create "${promote_tags[@]}" "$IMAGE_NAME@$IMAGE_DIGEST"
           {
             echo '### Verified self-use image'
             echo
             echo "- Source: https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
             echo "- Candidate: ${{ steps.image.outputs.candidate }}"
             echo "- Pinned image: $IMAGE_NAME@$IMAGE_DIGEST"
-            echo "- Moving tag: $IMAGE_NAME:self-use"
+            echo "- Moving tag: $moving_tags"
+            echo "- Preview tag: ${PREVIEW_TAG:-none}"
             echo '- Platform: linux/amd64'
             echo '- Checks: required artifacts, fresh database migrations, HTTP app shell and auth API'
             echo '- NAS configuration and data were not used.'
