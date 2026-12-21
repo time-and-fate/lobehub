@@ -75,6 +75,7 @@ import {
   scheduleConnectorRefresh,
 } from './connectors';
 import { resolveDevicePlan } from './devicePlan';
+import { collectMcpIdentifiers, filterManualModePluginIds } from './manualMode';
 import { resolveModelContext, startModelMetadataRead } from './modelFacts';
 import { readCredentialFacts, startToolReads } from './reads';
 import {
@@ -606,6 +607,23 @@ export const discoverTools = async (
       agentPlugins = filterPluginsByShareGate(agentPlugins, shareGate);
     }
 
+    // Manual mode (self-use branch): of everything the candidate list picked up,
+    // keep only what a manual run may offer — the capability tools and the MCP
+    // connectors this run knows a tool set for. An exact toolset is left alone.
+    if (toolMode === 'chat' && !exclusivePluginIds) {
+      agentPlugins = filterManualModePluginIds(
+        agentPlugins,
+        collectMcpIdentifiers([
+          ...connectorManifests,
+          ...discoverableConnectorManifests,
+          ...boundConnectorManifests,
+          ...pluginsWithoutConnectors.map(
+            (plugin) => plugin.manifest as LobeToolManifest | undefined,
+          ),
+        ]),
+      );
+    }
+
     // The runtime may itself require a tool (e.g. a mention or media fallback).
     // Share runs have a separate grant-based discovery pool and allowlist.
     if (!shareGate)
@@ -857,7 +875,10 @@ export const discoverTools = async (
     // not be conditional on it either.
     //
     // There is no per-agent switch: Labs → Self-evolving covers every agent.
+    // A manual run (self-use branch) is the one exception: it is offered only
+    // the tools its user turned on, and this is not one of them.
     if (
+      toolMode !== 'chat' &&
       !shareGate &&
       !disableSelfFeedbackIntentTool &&
       (!exclusivePluginIds || exclusivePluginIds.includes(SELF_FEEDBACK_INTENT_IDENTIFIER))
