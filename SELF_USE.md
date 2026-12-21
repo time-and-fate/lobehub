@@ -1,8 +1,8 @@
 # LobeHub 自用分支
 
-本分支以官方 `v2.3.9` 为基线。`origin` 指向 `time-and-fate/lobehub`，`upstream` 指向官方仓库。自用开发和发布使用 `self-use` 分支；升级上游版本时先验证，再合并到此分支。
+本分支以官方 `v2.3.10` 为基线（2026-12-21 由 `v2.3.9` 升级）。`origin` 指向 `time-and-fate/lobehub`，`upstream` 指向官方仓库。自用开发和发布使用 `self-use` 分支；升级上游版本时先验证，再合并到此分支。
 
-2026-12-13 已完成首个镜像的构建、隔离启动检查、标签发布和匿名 Docker 拉取验证。
+2026-12-13 已完成首个镜像（`v2.3.9` 基线）的构建、隔离启动检查、标签发布和匿名 Docker 拉取验证。
 
 - [通过的验证记录](https://github.com/time-and-fate/lobehub/actions/runs/49115373935)
 - 镜像源码提交：`0ac6c8f0a1b48bed493a9c853fe9782a4851ce6f`，后续验证脚本与文档修改未重建此镜像。
@@ -15,7 +15,9 @@
 
 构建容器限制为 2 核、14 GiB 内存，内存与 swap 总上限为 18 GiB，BuildKit 并发为 1，Rust 构建线程为 2；hosted runner 额外建立 4 GiB swap。构建开始前检查资源，完成后打印资源使用并停止构建器。中间层缓存使用同一镜像仓库的 `buildcache-amd64` 标签。
 
-每次构建先发布独立候选标签，例如 `2.3.9-self.1.1`。检查镜像产物后，使用临时 ParadeDB 和 Redis 启动应用，验证空数据库迁移、HTTP 页面入口和匿名认证 API。只有通过检查的候选才更新 `self-use`、`2.3.9-self` 和 `sha-<源码提交>` 标签。
+每次构建先发布独立候选标签，例如 `2.3.10-self.<运行编号>.<尝试次数>`。检查镜像产物后，使用临时 ParadeDB 和 Redis 启动应用，验证空数据库迁移、HTTP 页面入口和匿名认证 API。只有通过检查的候选才更新 `self-use`、`<版本>-self` 和 `sha-<源码提交>` 标签；上一版本的 `<版本>-self` 标签保留在原镜像上，可用于回退。
+
+产物检查覆盖服务端入口、数据库迁移、文件解析 worker 及同目录的网页转 Markdown、PDF 导出、无头编辑器 worker、SPA、全文搜索维护脚本、S3 孤儿文件清理脚本和系统 ffmpeg。
 
 验证使用独立测试密钥及有效的测试存储配置，仅检查启动和上述接口，不执行对象存储上传或真实模型请求。数据库就绪检查使用 TCP，避开初始化期间仅提供 Unix socket 的临时进程。
 
@@ -42,7 +44,7 @@ docker compose pull lobe
 docker compose up -d --no-deps lobe
 ```
 
-例如使用 `ghcr.io/time-and-fate/lobehub:2.3.9-self` 可以跟进这个基线上的后续发布；使用完整 digest 可以固定到特定产物。
+例如使用 `ghcr.io/time-and-fate/lobehub:2.3.10-self` 可以跟进这个基线上的后续发布；使用完整 digest 可以固定到特定产物。
 
 本地 workspace 的 `deploy/compose.self-use.yml` 仅覆盖应用镜像，可与原文件叠加，默认固定本次已验证 digest，也可用 `LOBE_IMAGE` 选择其他已验证镜像。启用全文搜索重建或同步时，相应服务也使用同一镜像。
 
@@ -56,7 +58,7 @@ docker compose -f docker-compose.yml -f compose.self-use.yml up -d --no-deps lob
 
 切换前备份数据库和对象存储，并保留原密钥。启动器会自动迁移数据库；跨版本回退还需要匹配的数据备份。CI 的空数据库检查不替代 NAS 旧数据兼容性、上传、登录和真实模型请求验证。
 
-这次是构建与发布工具链变更，没有修改产品行为，因此不另行创建产品 acceptance 报告。运行记录和镜像摘要作为发布验证依据。
+自用分支相对上游只包含构建与发布工具链改动，不修改产品行为，因此不另行创建产品 acceptance 报告；升级上游版本带来的产品行为变化以上游发布说明为准。运行记录和镜像摘要作为发布验证依据。
 
 ## Linux 桌面自用构建
 

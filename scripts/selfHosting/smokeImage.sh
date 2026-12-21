@@ -34,6 +34,11 @@ docker run --rm --memory 512m --cpus 1 --entrypoint node "$image" -e '
     "/app/fts-search-elasticsearch-sync.cjs",
     "/app/fts-search-ineligible-message-cleanup.cjs",
     "/app/fts-search-pg-search-cleanup.cjs",
+    "/app/s3-orphan-cleanup.cjs",
+    "/usr/local/bin/ffmpeg",
+    "/app/dist/file-parse-worker/htmlToMarkdownWorker.mjs",
+    "/app/dist/file-parse-worker/pdfExportWorker.mjs",
+    "/app/dist/file-parse-worker/headlessEditorWorker.mjs",
   ];
   for (const file of required) {
     if (!fs.existsSync(file)) throw new Error(`Missing runtime artifact: ${file}`);
