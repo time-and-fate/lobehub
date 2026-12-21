@@ -162,9 +162,15 @@ const DeviceField = ({ cloudHost, onChange, value }: DeviceFieldProps) => {
 
   return (
     <Flexbox gap={tokens.spaceXs}>
-      <Text fontSize={tokens.fontSize} lineHeight={`${tokens.lineHeight}px`} type={'secondary'}>
-        {t('settingAgent.device.label')}
-      </Text>
+      <Flexbox gap={4}>
+        <Text fontSize={tokens.fontSize} lineHeight={`${tokens.lineHeight}px`} type={'secondary'}>
+          {t('settingAgent.device.label')}
+        </Text>
+        {/* A new agent starts in manual mode on this branch (self-use), which uses no execution environment. */}
+        <Text fontSize={12} type={'secondary'}>
+          {t('settingAgent.device.manualModeNote')}
+        </Text>
+      </Flexbox>
       <div
         aria-label={t('settingAgent.device.label')}
         role={'radiogroup'}

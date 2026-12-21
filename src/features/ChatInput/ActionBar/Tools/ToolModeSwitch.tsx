@@ -1,4 +1,4 @@
-import { type AgentToolMode, agentToolModeMarkers } from '@lobechat/types';
+import { type AgentToolMode, agentToolModeMarkers, resolveToolMode } from '@lobechat/types';
 import { Flexbox, Segmented } from '@lobehub/ui';
 import { cssVar } from '@lobehub/ui/stylex/cssVar.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -34,7 +34,7 @@ export const ToolModeSwitch = memo(() => {
   const canSwitch = useAgentStore(
     (s) =>
       !!agentId &&
-      agentByIdSelectors.getAgentConfigById(agentId)(s)?.chatConfig.toolMode !== 'custom' &&
+      resolveToolMode(agentByIdSelectors.getAgentConfigById(agentId)(s)?.chatConfig) !== 'custom' &&
       !agentByIdSelectors.isAgentHeterogeneousById(agentId)(s),
   );
   const { allowed: canEdit } = usePermission('edit_own_content');

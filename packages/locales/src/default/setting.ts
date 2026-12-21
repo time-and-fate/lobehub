@@ -1809,6 +1809,8 @@ export default {
   'settingAgent.device.local.desc': 'Uses the files and tools on this computer.',
   'settingAgent.device.auto.title': 'Auto',
   'settingAgent.device.auto.desc': 'Uses your online device, or the cloud sandbox when none is.',
+  'settingAgent.device.manualModeNote':
+    'A new agent starts in Manual mode and uses no execution environment. This choice takes effect once it is switched to Agent mode.',
   'settingAgent.device.preboundDesc':
     'The new agent will run its files and commands on this device.',
   'settingAgent.modelPolicy.fixedTip':
@@ -5268,7 +5270,7 @@ When I am ___, I need ___
     'The agent finds and activates tools, skills and an execution environment on its own.',
   'tools.mode.manual': 'Manual',
   'tools.mode.manualDesc':
-    'Only the tools turned on here are offered: the capability tools and your MCP. No skills, no execution environment.',
+    'Only the tools turned on here are offered: the capability tools and your MCP. No automatic skills, no execution environment.',
   'tools.mode.title': 'Tool mode',
 
   'tools.notInstalled': 'Not installed',

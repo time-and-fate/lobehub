@@ -34,7 +34,7 @@ import { ResourcePermissionModel } from '@/database/models/resourcePermission';
 import { SessionModel } from '@/database/models/session';
 import { UserModel } from '@/database/models/user';
 import { DEFAULT_RESOURCE_ACCESS_LEVELS } from '@/database/schemas';
-import { mergeAgentDefaultConfig } from '@/database/utils/agentConfig';
+import { getNewAgentChatConfig, mergeAgentDefaultConfig } from '@/database/utils/agentConfig';
 import { normalizeInboxAgentAvatar, normalizeInboxAgentTitle } from '@/database/utils/inboxAgent';
 import { getRedisConfig } from '@/envs/redis';
 import { takesPlatformDefaultTarget } from '@/helpers/executionTarget';
@@ -152,6 +152,9 @@ export class AgentService {
 
     const agent = await this.agentModel.create({
       ...config,
+      // On this branch (self-use) an agent a user creates blank starts in
+      // manual mode, so nothing reaches the model before it is turned on.
+      chatConfig: getNewAgentChatConfig(config ?? {}),
       sessionGroupId: input.groupId,
       ...(visibility || folderVisibility ? { visibility: visibility ?? folderVisibility } : {}),
     });
