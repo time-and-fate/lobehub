@@ -303,7 +303,7 @@ describe('AiAgentService.execAgent - agent plugin entries (on / off / disabled)'
     expect(disabledPluginIdsArg()).not.toContain('lobe-video-generation');
   });
 
-  it('normalizes legacy enableAgentMode=false to Agent mode activator while keeping custom mode up front', async () => {
+  it('keeps a pinned tool on the list of an older manual row that only carries the flag', async () => {
     mockGetAgentConfig.mockResolvedValue({
       chatConfig: { enableAgentMode: false },
       id: 'agent-1',
@@ -315,7 +315,7 @@ describe('AiAgentService.execAgent - agent plugin entries (on / off / disabled)'
 
     await service.execAgent({ agentId: 'agent-1', prompt: 'Hello' } as any);
 
-    expect(agentConfigPluginsArg()).toEqual([]);
+    expect(agentConfigPluginsArg()).toEqual(['lobe-image-generation']);
     expect(disabledPluginIdsArg()).not.toContain('lobe-image-generation');
   });
 

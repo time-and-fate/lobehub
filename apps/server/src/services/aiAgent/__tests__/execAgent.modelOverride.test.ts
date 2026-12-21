@@ -663,7 +663,7 @@ describe('AiAgentService.execAgent - model/provider override', () => {
   });
 });
 
-describe('AiAgentService.execAgent - legacy chat mode normalization', () => {
+describe('AiAgentService.execAgent - manual mode and custom toolsets', () => {
   let service: AiAgentService;
   const mockDb = {} as any;
   const userId = 'test-user-id';
@@ -693,20 +693,27 @@ describe('AiAgentService.execAgent - legacy chat mode normalization', () => {
     service = new AiAgentService(mockDb, userId);
   });
 
-  it('normalizes legacy toolMode=chat and enableAgentMode=false agents and overrides to agent mode', async () => {
-    mockGetAgentConfig.mockResolvedValue({
-      ...defaultAgentConfig,
-      chatConfig: { enableAgentMode: false, toolMode: 'chat' },
-      plugins: ['lobe-image-generation', { identifier: 'lobe-video-generation', mode: 'pinned' }],
-    });
+  it.each(['chat', 'agent'] as const)(
+    'keeps a manual agent in manual mode when the run is sent with toolModeOverride=%s',
+    async (toolModeOverride) => {
+      mockGetAgentConfig.mockResolvedValue({
+        ...defaultAgentConfig,
+        chatConfig: { enableAgentMode: false, toolMode: 'chat' },
+        plugins: ['lobe-image-generation', { identifier: 'lobe-video-generation', mode: 'pinned' }],
+      });
 
-    await service.execAgent({ agentId: 'agent-1', prompt: 'Hello', toolModeOverride: 'chat' });
+      await service.execAgent({ agentId: 'agent-1', prompt: 'Hello', toolModeOverride });
 
-    const callArgs = mockCreateOperation.mock.calls[0][0];
-    expect(callArgs.agentConfig.chatConfig.toolMode).toBe('agent');
-    expect(callArgs.agentConfig.chatConfig.enableAgentMode).toBe(true);
-    expect(callArgs.agentConfig.plugins).toEqual([]);
-  });
+      const callArgs = mockCreateOperation.mock.calls[0][0];
+      expect(callArgs.agentConfig.chatConfig.toolMode).toBe('chat');
+      expect(callArgs.agentConfig.chatConfig.enableAgentMode).toBe(false);
+      // There is no activator in manual mode, so an entry that is not disabled is on the list.
+      expect(callArgs.agentConfig.plugins).toEqual([
+        'lobe-image-generation',
+        'lobe-video-generation',
+      ]);
+    },
+  );
 
   it('preserves a custom toolMode (hand-picked toolset stays) even when a legacy toolModeOverride is passed', async () => {
     mockGetAgentConfig.mockResolvedValue({

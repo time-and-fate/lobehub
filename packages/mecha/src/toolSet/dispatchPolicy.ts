@@ -151,8 +151,10 @@ export const assertToolDispatchPolicy = (input: {
   const denied = getUserDisabledToolIds(input.plugins, config);
   if (denied.includes(input.identifier) || denied.includes(baseId))
     throw new ToolDispatchRefusedError('tool_disabled', 'Tool is no longer enabled');
+  // An exact toolset (custom, or manual on this branch) only dispatches the
+  // plugins the agent opted into plus what the run granted itself.
   if (
-    mode === 'custom' &&
+    mode !== 'agent' &&
     ![...getOptedInPluginIds(input.plugins), ...(input.grantedToolIds ?? [])].some(
       (id) => id === baseId || id === input.identifier,
     )

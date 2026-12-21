@@ -2549,9 +2549,10 @@ describe('ConversationLifecycle actions', () => {
         );
       });
 
-      it('should leave a plain-chat agent topic unbound', async () => {
+      it('should leave a manual-mode agent topic unbound', async () => {
         mockConstEnv.isDesktop = true;
         const deviceId = 'device-1';
+        // No execution environment at all, so a directory would only be noise.
         setupMockSelectors({
           agentConfig: {
             agencyConfig: {
@@ -2590,9 +2591,7 @@ describe('ConversationLifecycle actions', () => {
 
         expect(executeGatewayAgentSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            optimisticTopic: expect.objectContaining({
-              metadata: expect.objectContaining({ workingDirectory: '/repo/lobehub' }),
-            }),
+            optimisticTopic: expect.not.objectContaining({ metadata: expect.anything() }),
           }),
         );
       });

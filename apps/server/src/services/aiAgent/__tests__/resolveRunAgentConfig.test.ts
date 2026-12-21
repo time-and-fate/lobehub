@@ -64,8 +64,34 @@ describe('resolveRunAgentConfig', () => {
     resolveConversationMode.mockImplementation(async (_topicId, fallback) => fallback);
   });
 
-  it('normalizes a historical chat topic mode to agent mode', async () => {
-    resolveConversationMode.mockResolvedValue('chat');
+  it.each(['chat', 'agent'] as const)(
+    'keeps a manual agent in manual mode for a topic recorded with mode %s',
+    async (topicMode) => {
+      resolveConversationMode.mockResolvedValue(topicMode);
+      const { agentConfig } = await resolveRunAgentConfig(
+        {
+          ...deps,
+          resolveAgentConfigOrThrow: async () =>
+            ({
+              ...(builtinRow() as object),
+              id: 'agent-regular',
+              slug: null,
+              chatConfig: { enableAgentMode: false },
+            }) as never,
+        },
+        {
+          appContext: { topicId: 'topic-locked' },
+          identifier: 'agent-regular',
+          throwIfExecutionAborted: async () => {},
+        },
+      );
+      expect(agentConfig.chatConfig?.enableAgentMode).toBe(false);
+      expect(agentConfig.chatConfig?.toolMode).toBe('chat');
+    },
+  );
+
+  it('upgrades a config without mode markers to Agent mode for a topic recorded in Agent mode', async () => {
+    resolveConversationMode.mockResolvedValue('agent');
     const { agentConfig } = await resolveRunAgentConfig(
       {
         ...deps,
@@ -74,13 +100,12 @@ describe('resolveRunAgentConfig', () => {
             ...(builtinRow() as object),
             id: 'agent-regular',
             slug: null,
-            chatConfig: { enableAgentMode: false },
+            chatConfig: {},
           }) as never,
       },
       {
         appContext: { topicId: 'topic-locked' },
         identifier: 'agent-regular',
-        toolModeOverride: 'chat',
         throwIfExecutionAborted: async () => {},
       },
     );

@@ -114,18 +114,17 @@ export const getUserDisabledToolIds = (
 };
 
 /**
- * Tool IDs allowed when the agent runs in chat mode
- * (`chatConfig.enableAgentMode === false`). Each one still passes through
- * its own runtime gate (e.g. knowledge base requires `hasEnabledKnowledgeBases`,
- * memory requires the global memory setting, web-browsing requires search
- * enabled, image/video generation require an explicit pin). This list is the
- * strict outer whitelist.
+ * The capability tools of manual mode (self-use branch; the tool mode a
+ * `chatConfig.enableAgentMode === false` config resolves to). Each one still
+ * passes through its own runtime gate (e.g. knowledge base requires
+ * `hasEnabledKnowledgeBases`, memory requires memory to be on, web-browsing
+ * requires search enabled, image/video generation require the tool to be on
+ * the agent's list). Every other builtin tool stays out of a manual run.
  *
- * In chat mode, both the server `createServerAgentToolsEngine` and the
- * frontend `createAgentToolsEngine` build their rules from ONLY these
- * identifiers, drop user plugins / `alwaysOnToolIds` entirely (except
- * image/video generation, which are re-enabled only when pinned), and disable
- * `allowExplicitActivation` so the activator can't smuggle other tools in.
+ * `resolveManualModeRules` in `@lobechat/mecha` builds the manual-mode rules
+ * for both the server `createServerAgentToolsEngine` and the frontend
+ * `createAgentToolsEngine`, and `allowExplicitActivation` is off, so the
+ * activator can't smuggle other tools in.
  */
 export const chatModeAllowedToolIds = [
   AttachmentsManifest.identifier,

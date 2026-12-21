@@ -184,7 +184,7 @@ describe('resolveShareAutoAgentGrants', () => {
     );
   });
 
-  it('does not silently widen autoGrantAgentTools on legacy Chat-mode shares after resolveRunAgentConfig upgrades execution to Agent mode', async () => {
+  it('keeps autoGrantAgentTools closed to on-demand tools on shares of a manual agent, whichever way its markers are stored', async () => {
     listShareActivatableExtensionIds.mockResolvedValue(['mcp-connected']);
 
     for (const storedChatConfig of [
@@ -216,9 +216,9 @@ describe('resolveShareAutoAgentGrants', () => {
           },
         );
 
-      // Execution itself runs in Agent mode.
-      expect(agentConfig.chatConfig?.enableAgentMode).not.toBe(false);
-      expect(resolveToolMode(agentConfig.chatConfig)).toBe('agent');
+      // Execution itself runs in manual mode, for either stored form.
+      expect(agentConfig.chatConfig?.enableAgentMode).toBe(false);
+      expect(resolveToolMode(agentConfig.chatConfig)).toBe('chat');
 
       // Share auto-grant resolution uses `shareGrantChatConfig`, keeping on-demand
       // builtins and creator extensions closed while preserving pinned/runtime tools.

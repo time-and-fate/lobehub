@@ -18,15 +18,26 @@ const snapshot = (overrides: Partial<AgentConfigSnapshot> = {}): AgentConfigSnap
 });
 
 describe('resolveAgentConfig without a host', () => {
-  it('normalizes a historical chat topic mode and stored config to Agent mode', () => {
+  it('keeps a manual agent in manual mode whatever mode the topic is in', () => {
+    for (const conversationMode of ['chat', 'agent'] as const) {
+      const resolved = resolveAgentConfig(
+        { agentId: 'agt_1' },
+        snapshot({
+          agent: { visibility: 'public', workspaceId: 'ws' },
+          canManage: false,
+          chatConfig: { enableAgentMode: false },
+          conversationMode,
+        }),
+      );
+      expect(resolved.chatConfig.enableAgentMode).toBe(false);
+      expect(resolved.chatConfig.toolMode).toBe('chat');
+    }
+  });
+
+  it('upgrades a config without mode markers to Agent mode in an Agent topic', () => {
     const resolved = resolveAgentConfig(
       { agentId: 'agt_1' },
-      snapshot({
-        agent: { visibility: 'public', workspaceId: 'ws' },
-        canManage: false,
-        chatConfig: { enableAgentMode: false },
-        conversationMode: 'chat',
-      }),
+      snapshot({ conversationMode: 'agent' }),
     );
     expect(resolved.chatConfig.enableAgentMode).toBe(true);
     expect(resolved.chatConfig.toolMode).toBe('agent');
@@ -83,13 +94,15 @@ describe('resolveAgentConfig without a host', () => {
     expect(resolved.plugins).toContain('lobe-web-browsing');
   });
 
-  it('treats auto entries as enabled in Custom mode while normalizing legacy enableAgentMode=false to Agent activator mode', () => {
+  it('treats auto entries as enabled in Custom and Manual modes, deferring them to the activator in Agent mode', () => {
     const plugins = [
       { identifier: 'lobe-image-generation', mode: 'auto' },
       { builtinOverride: true, identifier: 'lobe-task', mode: 'auto' },
       { identifier: 'lobe-video-generation', mode: 'disabled' },
     ];
 
+    // An older manual row that only carries the flag resolves like Custom mode:
+    // there is no activator, so every entry that is not disabled joins the list.
     expect(
       resolveAgentConfig(
         { agentId: 'agt_1' },
@@ -98,7 +111,7 @@ describe('resolveAgentConfig without a host', () => {
           chatConfig: { enableAgentMode: false } as never,
         }),
       ).plugins,
-    ).toEqual([]);
+    ).toEqual(['lobe-image-generation', 'lobe-task']);
 
     expect(
       resolveAgentConfig(
@@ -169,6 +182,23 @@ describe('resolveAgentConfig without a host', () => {
     expect(resolved.agentConfig.params).toEqual({ forkedFromIdentifier: 'market-agent' });
     expect(storedParams.temperature).toBe(0.2);
     expect(storedParams.max_tokens).toBe(512);
+  });
+
+  it('keeps the stored sampling overrides of a manual run', () => {
+    const resolved = resolveAgentConfig(
+      { agentId: 'agt_1' },
+      snapshot({
+        agentConfig: {
+          model: 'gpt-5',
+          params: { temperature: 0.2, top_p: 0.8 },
+          provider: 'openai',
+          systemRole: 'You are helpful.',
+        } as never,
+        chatConfig: { enableAgentMode: false, toolMode: 'chat' } as never,
+      }),
+    );
+
+    expect(resolved.agentConfig.params).toEqual({ temperature: 0.2, top_p: 0.8 });
   });
 
   it('lets a collaborative builtin member keep their own model, even as a manager', () => {

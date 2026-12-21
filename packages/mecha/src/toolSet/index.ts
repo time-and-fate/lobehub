@@ -11,6 +11,7 @@ export {
   ToolDispatchRefusedError,
 } from './dispatchPolicy';
 export * from './manifestPool';
+export { isManualModeListIdentifier } from './manualModeRules';
 export { deviceToolWallParams, resolveToolRules } from './resolveToolRules';
 export * from './skillPool';
 export type * from './types';

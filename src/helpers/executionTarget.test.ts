@@ -920,7 +920,7 @@ describe('resolveExecutionPlan', () => {
       ).toEqual({ deviceId: 'device-b', kind: 'device', target: 'auto' });
     });
 
-    it('normalizes legacy chat-mode agent config so bot triggers upgrade local to auto', () => {
+    it('leaves a manual-mode agent off every device, even for a bot trigger', () => {
       expect(
         resolveExecutionPlan({
           agencyConfig: cfg({ executionTarget: 'local' }),
@@ -929,7 +929,7 @@ describe('resolveExecutionPlan', () => {
           onlineDeviceIds: ONLINE_A,
           trigger: RequestTrigger.Bot,
         }),
-      ).toEqual({ deviceId: 'device-a', kind: 'device', target: 'auto' });
+      ).toEqual({ kind: 'none', target: 'none' });
     });
 
     it('only fires for bot triggers — a chat trigger leaves `local` unrouted', () => {
@@ -960,8 +960,8 @@ describe('resolveExecutionPlan', () => {
     });
   });
 
-  describe('legacy chat mode normalization — keeps Agent execution environments active', () => {
-    it('normalizes legacy enableAgentMode=false and toolMode=chat configs to agent mode', () => {
+  describe('manual mode — no execution environment, whatever the stored target', () => {
+    it('resolves a manual agent to no target for either stored marker', () => {
       for (const chatConfig of [{ enableAgentMode: false }, { toolMode: 'chat' as const }]) {
         expect(
           resolveExecutionPlan({
@@ -970,7 +970,7 @@ describe('resolveExecutionPlan', () => {
             clientExecutionAvailable: true,
             onlineDeviceIds: ONLINE_A,
           }),
-        ).toEqual({ deviceId: 'device-a', kind: 'device', target: 'device' });
+        ).toEqual({ kind: 'none', target: 'none' });
 
         expect(
           resolveExecutionPlan({
@@ -979,7 +979,7 @@ describe('resolveExecutionPlan', () => {
             clientExecutionAvailable: true,
             onlineDeviceIds: ONLINE_A,
           }),
-        ).toEqual({ kind: 'sandbox', target: 'sandbox' });
+        ).toEqual({ kind: 'none', target: 'none' });
       }
     });
   });
@@ -1041,7 +1041,7 @@ describe('resolveExecutionPlan', () => {
       ).toEqual({ kind: 'none', target: 'none' });
     });
 
-    it('routes legacy enableAgentMode=false configs to the sandbox fallback when device is denied', () => {
+    it('keeps a manual-mode agent out of the sandbox fallback when device is denied', () => {
       expect(
         resolveExecutionPlan({
           agencyConfig: cfg({ executionTarget: 'local' }),
@@ -1050,7 +1050,7 @@ describe('resolveExecutionPlan', () => {
           clientExecutionAvailable: true,
           sandboxFallback: true,
         }),
-      ).toEqual({ kind: 'sandbox', target: 'sandbox' });
+      ).toEqual({ kind: 'none', target: 'none' });
     });
 
     it('does not resurrect device routing when the device is allowed', () => {

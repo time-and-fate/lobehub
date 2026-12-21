@@ -313,14 +313,14 @@ describe('AiAgentService.execAgent - required device', () => {
 
     // ROOT CAUSE:
     //
-    // A chat-mode run resolves to no execution target, and the routing check
-    // skips chat mode, so `--device` was silently unused — and a sleeping cloud
+    // A manual-mode run resolves to no execution target, and the routing check
+    // skips manual mode, so `--device` was silently unused — and a sleeping cloud
     // device, which the server wakes only when it routes a run to it, never
     // woke while the CLI said it would.
     //
-    // Before: a required device was ignored for a chat-mode agent.
+    // Before: a required device was ignored for a manual-mode agent.
     // After: it is refused before anything is created.
-    it('is refused for a chat-mode agent, creating nothing', async () => {
+    it('is refused for a manual-mode agent, creating nothing', async () => {
       mockDeviceProxy.isConfigured = true;
       mockDeviceProxy.queryDeviceList.mockResolvedValue([onlineDevice]);
       const { AgentService } = await import('@/server/services/agent');
@@ -344,9 +344,9 @@ describe('AiAgentService.execAgent - required device', () => {
       });
       service = new AiAgentService(mockDb, userId);
 
-      const result = await requireDevice('device-001');
-      expect(result.success).toBe(true);
-      expect(mockCreateOperation).toHaveBeenCalledTimes(1);
+      await expect(requireDevice('device-001')).rejects.toBeInstanceOf(RequestedDeviceIgnoredError);
+      expect(mockCreateOperation).not.toHaveBeenCalled();
+      expect(topicMock.create).not.toHaveBeenCalled();
     });
 
     // ROOT CAUSE:

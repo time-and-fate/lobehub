@@ -145,10 +145,10 @@ describe('unset execution target takes the platform default', () => {
         kind: 'device',
         target: 'auto',
       });
-      // legacy chat mode normalizes to agent mode and takes the platform default sandbox
+      // a manual-mode agent gets no execution environment, platform default or not
       expect(
         resolveExecutionPlan({ ...web, chatConfig: { enableAgentMode: false } as any }),
-      ).toEqual({ kind: 'sandbox', target: 'sandbox' });
+      ).toEqual({ kind: 'none', target: 'none' });
     });
 
     it('falls back to auto when the sandbox is unavailable', () => {

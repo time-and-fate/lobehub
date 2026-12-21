@@ -78,7 +78,7 @@ describe('createAgentToolsEngine two-state mode parity', () => {
     expect(result.enabledToolIds).toEqual([TaskManifest.identifier]);
   });
 
-  it('enables image generation in Custom mode when stored as mode auto while deferring legacy enableAgentMode=false', () => {
+  it('enables image generation stored as mode auto in Custom and Manual modes, and defers it to the activator in Agent mode', () => {
     const run = (chatConfig: Record<string, unknown>) =>
       createAgentToolsEngine({ model: 'gpt-4', provider: 'openai' }, undefined, undefined, {
         runAgent: {
@@ -101,7 +101,10 @@ describe('createAgentToolsEngine two-state mode parity', () => {
     expect(run({ toolMode: 'custom' }).enabledToolIds).toContain(
       ImageGenerationManifest.identifier,
     );
-    expect(run({ enableAgentMode: false }).enabledToolIds).not.toContain(
+    expect(run({ enableAgentMode: false }).enabledToolIds).toContain(
+      ImageGenerationManifest.identifier,
+    );
+    expect(run({ enableAgentMode: true }).enabledToolIds).not.toContain(
       ImageGenerationManifest.identifier,
     );
   });

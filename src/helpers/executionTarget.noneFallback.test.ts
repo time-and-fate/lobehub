@@ -87,7 +87,7 @@ describe('none falls back to auto for built-in agents', () => {
       ).toEqual({ kind: 'none', target: 'none' });
     });
 
-    it('normalizes legacy enableAgentMode=false so stored `none` falls back to auto', () => {
+    it('keeps a manual-mode agent on no device, even with one online', () => {
       expect(
         resolveExecutionPlan({
           agencyConfig: cfg({ executionTarget: 'none' }),
@@ -95,7 +95,7 @@ describe('none falls back to auto for built-in agents', () => {
           clientExecutionAvailable: true,
           onlineDeviceIds: ONLINE_A,
         }),
-      ).toEqual({ deviceId: 'device-a', kind: 'device', target: 'auto' });
+      ).toEqual({ kind: 'none', target: 'none' });
     });
 
     it('auto-activates a stored `none` — a bot run reaches the online device', () => {

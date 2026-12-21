@@ -85,11 +85,12 @@ describe('initialToolSelection', () => {
     ]);
   });
 
-  it('does not defer capabilities in custom mode or when skipDefaultTools is true, while normalizing legacy enableAgentMode=false', () => {
-    const legacyChatSelection = initialToolSelection(['lobe-web-browsing', 'lobe-user-memory'], {
+  it('does not defer capabilities in custom or manual mode, nor when skipDefaultTools is true', () => {
+    const manualSelection = initialToolSelection(['lobe-web-browsing', 'lobe-user-memory'], {
       enableAgentMode: false,
     });
-    expect(legacyChatSelection.excludeDefaultToolIds).toContain('lobe-user-memory');
+    expect(manualSelection.excludeDefaultToolIds).toBeUndefined();
+    expect(manualSelection.toolIds).toEqual(['lobe-web-browsing', 'lobe-user-memory']);
 
     const customSelection = initialToolSelection(['lobe-web-browsing', 'lobe-user-memory'], {
       toolMode: 'custom',

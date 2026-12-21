@@ -258,7 +258,7 @@ describe('buildOperationSkillSet — business connector skills', () => {
     ['on by default in agent mode', undefined, { enableAgentMode: true }, true],
     ['turned off on this agent', [{ identifier: 'feishu', mode: 'disabled' }], undefined, false],
     ['turned on explicitly', [{ identifier: 'feishu', mode: 'auto' }], undefined, true],
-    ['normalizes legacy chat mode to on by default', undefined, { enableAgentMode: false }, true],
+    ['off by default in manual mode', undefined, { enableAgentMode: false }, false],
     ['off by default in custom mode', undefined, { toolMode: 'custom' }, false],
   ])(
     "hands the decision the agent's connector switch: %s",

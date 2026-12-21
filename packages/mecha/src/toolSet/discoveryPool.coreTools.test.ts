@@ -88,12 +88,16 @@ describe('first-call core tools', () => {
     expect(functions.some((name) => name.startsWith('lobe-web-browsing____'))).toBe(false);
   });
 
-  it('normalizes legacy enableAgentMode=false configs to Agent mode core tools', () => {
+  it('gives a manual agent the capability tools their gates allow, and nothing that executes', () => {
     const functions = firstRequestFunctions({
       agent: { chatConfig: { enableAgentMode: false }, plugins: [] },
     });
     expect(functions).toContain('lobe-attachments____readAttachment');
-    expect(functions).toContain('lobe-local-system____readFile');
+    expect(functions.some((name) => name.startsWith('lobe-knowledge-base____'))).toBe(true);
+    expect(functions.some((name) => name.startsWith('lobe-user-memory____'))).toBe(true);
+    expect(functions.some((name) => name.startsWith('lobe-web-browsing____'))).toBe(true);
+    expect(functions).not.toContain('lobe-local-system____readFile');
+    expect(functions).not.toContain('lobe-cloud-sandbox____executeCode');
   });
 
   it('does not widen an explicitly custom toolset', () => {

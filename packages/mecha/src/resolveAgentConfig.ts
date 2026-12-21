@@ -47,6 +47,9 @@ const isBuiltinAgentSlug = (slug: string): slug is BuiltinAgentSlug => {
  * `presence_penalty`, `frequency_penalty`, `max_tokens`, `reasoning_effort`)
  * for Agent-mode runs without mutating the stored agent row or dropping
  * non-sampling metadata (such as `forkedFromIdentifier`) stored in `params`.
+ *
+ * On this branch a manual-mode run keeps its stored values, as an exact
+ * toolset does: only Agent mode strips them.
  */
 const applyParamsFromChatConfig = (
   agentConfig: LobeAgentConfig,
@@ -57,7 +60,7 @@ const applyParamsFromChatConfig = (
   }
 
   return produce(agentConfig, (draft) => {
-    if (resolveToolMode(chatConfig) !== 'custom') {
+    if (resolveToolMode(chatConfig) === 'agent') {
       delete draft.params.frequency_penalty;
       delete draft.params.max_tokens;
       delete draft.params.presence_penalty;

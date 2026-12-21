@@ -14,6 +14,7 @@ import { VideoGenerationManifest } from '@lobechat/builtin-tool-video-generation
 import { WebBrowsingManifest } from '@lobechat/builtin-tool-web-browsing';
 import {
   alwaysOnToolIds,
+  chatModeAllowedToolIds,
   defaultToolIds,
   groupSupervisorToolIds,
   runtimeManagedToolIds,
@@ -25,6 +26,7 @@ import {
   type DeviceToolWallParams,
   REMOTE_DEVICE_TOOL_IDENTIFIERS,
 } from './deviceTools';
+import { isManualModeListIdentifier, resolveManualModeRules } from './manualModeRules';
 import type { ResolvedToolRules, ToolRuleRequest } from './types';
 
 const enableAll = (ids: readonly string[]) => Object.fromEntries(ids.map((id) => [id, true]));
@@ -118,6 +120,17 @@ export const resolveToolRules = (request: ToolRuleRequest): ResolvedToolRules =>
     [RemoteDeviceManifest.identifier]: deviceCapable && !!device && !deviceLocked,
     [WebBrowsingManifest.identifier]: isSearchEnabled,
   };
+  // Manual mode (self-use branch) has its rules beside this file; like custom
+  // mode it never enables anything beyond the agent's own list on its own.
+  const manualModeRules = resolveManualModeRules({
+    attachmentsEnabled,
+    imageGenerationEnabled,
+    knowledgeBaseEnabled: kbEnabled,
+    memoryEnabled,
+    pinnedPluginIds,
+    searchEnabled: isSearchEnabled,
+    videoGenerationEnabled,
+  });
 
   // Walls follow the policy and the plan, with or without a gateway; the
   // Computer Use opt-in is a gateway device's own report.
@@ -167,16 +180,23 @@ export const resolveToolRules = (request: ToolRuleRequest): ResolvedToolRules =>
     defaultToolIds:
       toolMode === 'custom'
         ? [...pinnedPluginIds]
-        : [
-            ...defaultToolIds,
-            ...(request.hasMailAccount ? [AgentEmailManifest.identifier] : []),
-            ...(request.hasEventConnector ? [McpEventsManifest.identifier] : []),
-            ...(request.isGroupSupervisor ? groupSupervisorToolIds : []),
-          ],
+        : toolMode === 'chat'
+          ? [...pinnedPluginIds.filter(isManualModeListIdentifier), ...chatModeAllowedToolIds]
+          : [
+              ...defaultToolIds,
+              ...(request.hasMailAccount ? [AgentEmailManifest.identifier] : []),
+              ...(request.hasEventConnector ? [McpEventsManifest.identifier] : []),
+              ...(request.isGroupSupervisor ? groupSupervisorToolIds : []),
+            ],
     deviceCapable,
     deviceLocked,
     excludedIdentifiers,
-    rules: toolMode === 'custom' ? customModeRules : agentModeRules,
+    rules:
+      toolMode === 'custom'
+        ? customModeRules
+        : toolMode === 'chat'
+          ? manualModeRules
+          : agentModeRules,
     runtimeMode,
     toolMode,
   };
