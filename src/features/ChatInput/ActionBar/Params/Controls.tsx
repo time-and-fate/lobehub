@@ -650,35 +650,38 @@ const Controls = ({ variant = 'popover' }: ControlsProps) => {
                 }}
               />
             </ControlRow>
-            <ControlRow
-              tag="subAgentModel"
-              title={t('settingModel.params.panel.subAgentModel')}
-              tooltip={t('settingModel.subAgentModel.desc')}
-            >
-              <ModelSelect
-                allowClear
-                disabled={!canCreate}
-                placeholder={t('settingModel.subAgentModel.followParent')}
-                style={{ width: '100%' }}
-                value={subAgentModelValue}
-                onChange={handleSubAgentModelChange}
-                onClear={handleSubAgentModelClear}
-              />
-              {/* Thinking / reasoning-effort controls for the overridden
-               * sub-agent model. Hidden while following the parent model —
-               * the sub-agent then inherits the parent's chatConfig wholesale,
-               * so the main panel's controls already describe it. */}
-              {subAgentModelValue && subAgentHasModelConfig && (
-                <ControlsForm
-                  chatConfig={subAgentChatConfig}
+            {/* A manual-mode run has no sub-agent to pick a model for (self-use branch). */}
+            {!mode.isManualMode && (
+              <ControlRow
+                tag="subAgentModel"
+                title={t('settingModel.params.panel.subAgentModel')}
+                tooltip={t('settingModel.subAgentModel.desc')}
+              >
+                <ModelSelect
+                  allowClear
                   disabled={!canCreate}
-                  model={subAgentModelValue.model}
-                  provider={subAgentModelValue.provider}
-                  onChatConfigChange={handleSubAgentChatConfigChange}
-                  onUpdatingChange={setUpdating}
+                  placeholder={t('settingModel.subAgentModel.followParent')}
+                  style={{ width: '100%' }}
+                  value={subAgentModelValue}
+                  onChange={handleSubAgentModelChange}
+                  onClear={handleSubAgentModelClear}
                 />
-              )}
-            </ControlRow>
+                {/* Thinking / reasoning-effort controls for the overridden
+                 * sub-agent model. Hidden while following the parent model —
+                 * the sub-agent then inherits the parent's chatConfig wholesale,
+                 * so the main panel's controls already describe it. */}
+                {subAgentModelValue && subAgentHasModelConfig && (
+                  <ControlsForm
+                    chatConfig={subAgentChatConfig}
+                    disabled={!canCreate}
+                    model={subAgentModelValue.model}
+                    provider={subAgentModelValue.provider}
+                    onChatConfigChange={handleSubAgentChatConfigChange}
+                    onUpdatingChange={setUpdating}
+                  />
+                )}
+              </ControlRow>
+            )}
           </div>
           {hasModelConfig && (
             <>
