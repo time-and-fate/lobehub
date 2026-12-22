@@ -89,6 +89,7 @@ fs.writeFileSync(
       version,
       releaseTag: tag,
       repository,
+      sourceBranch: process.env.GITHUB_REF_NAME,
       sourceCommit: process.env.GITHUB_SHA,
       runUrl: `https://github.com/${repository}/actions/runs/${process.env.GITHUB_RUN_ID}`,
       platform: 'linux-x64',

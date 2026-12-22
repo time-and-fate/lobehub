@@ -12,7 +12,9 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'time-and-fate/lobehub' && github.ref == 'refs/heads/self-use'
+    # Any branch that carries this workflow can be dispatched. A build of
+    # another branch than self-use is a preview, and its release says so.
+    if: github.repository == 'time-and-fate/lobehub'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     container:
@@ -31,8 +33,9 @@ jobs:
       UPDATE_SERVER_URL: ''
       RENDERER_OTA_PUBLIC_KEY: ''
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      base: ${{ steps.version.outputs.base }}
       tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check resources and install build tools
         run: |
@@ -94,6 +97,7 @@ jobs:
           set -euo pipefail
           base_version="$(node -p 'require("./package.json").version')"
           version="$base_version-self.desktop.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          echo "base=$base_version" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=desktop-v$version" >> "$GITHUB_OUTPUT"
           npm run workflow:set-desktop-version -- "$version" stable
@@ -185,6 +189,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          DESKTOP_BASE: ${{ needs.build.outputs.base }}
           DESKTOP_VERSION: ${{ needs.build.outputs.version }}
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
         shell: bash
@@ -192,8 +197,18 @@ jobs:
           set -euo pipefail
           cd desktop-release
           sha256sum --check SHA256SUMS
-          cat > "$RUNNER_TEMP/desktop-release-notes.md" <<'NOTES'
-          Linux x86-64 self-use build from the v2.3.9-based self-use branch.
+          # The baseline and the source are read from the build, never written
+          # here: an earlier release said "v2.3.9-based" after the branch had
+          # moved on.
+          source_branch="${GITHUB_REF_NAME}"
+          source_note=''
+          preview=''
+          if [ "$source_branch" != self-use ]; then
+            source_note=', not merged into self-use'
+            preview=' (preview)'
+          fi
+          cat > "$RUNNER_TEMP/desktop-release-notes.md" <<NOTES
+          Linux x86-64 self-use build of commit ${GITHUB_SHA} on the \`${source_branch}\` branch${source_note}, on the v${DESKTOP_BASE} baseline.
 
           The packaged app was started under Xvfb with a fresh profile; its app://renderer page and visible content were checked, and a screenshot was captured. This does not verify NAS login, existing desktop data, or real model requests.
 
@@ -205,6 +220,5 @@ jobs:
           NOTES
           gh release create "$RELEASE_TAG" ./* \
             --repo "$GH_REPO" --target "$GITHUB_SHA" --prerelease \
-            --title "LobeHub Desktop $DESKTOP_VERSION - Linux x64 self-use" \
+            --title "LobeHub Desktop $DESKTOP_VERSION - Linux x64 self-use${preview}" \
             --notes-file "$RUNNER_TEMP/desktop-release-notes.md"
-
