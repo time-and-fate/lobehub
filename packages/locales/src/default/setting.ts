@@ -4988,6 +4988,9 @@ When I am ___, I need ___
   'tools.builtins.lobe-web-browsing.readme':
     'Search the web for current information and crawl web pages to extract content. Supports multiple search engines, categories, and time ranges for comprehensive research.',
   'tools.builtins.lobe-web-browsing.title': 'Web browsing',
+  'tools.builtins.lobe-model-builtin-search.description':
+    'The web search that comes with the model or its provider. Switched on its own, apart from Web browsing; both can be on at once.',
+  'tools.builtins.lobe-model-builtin-search.title': 'Model built-in search',
   'tools.builtins.lobe-image-generation.description':
     'Generate images through LobeHub providers when the current chat model has no native image output.',
   'tools.builtins.lobe-image-generation.readme':
@@ -5270,7 +5273,7 @@ When I am ___, I need ___
     'The agent finds and activates tools, skills and an execution environment on its own.',
   'tools.mode.manual': 'Manual',
   'tools.mode.manualDesc':
-    'Only the tools turned on here are offered: the capability tools and your MCP. No automatic skills, no execution environment.',
+    'Only the capability tools and the MCP you turn on under "Tools" are used. No automatic skills, no execution environment.',
   'tools.mode.title': 'Tool mode',
 
   'tools.notInstalled': 'Not installed',

@@ -2,13 +2,18 @@ import { MemoryManifest } from '@lobechat/builtin-tool-memory';
 import { WebBrowsingManifest } from '@lobechat/builtin-tool-web-browsing';
 import { describe, expect, it } from 'vitest';
 
-import { isCapabilityTool, resolveCapabilityConfigPatch } from './capabilityTools';
+import {
+  isCapabilityTool,
+  ModelBuiltinSearchRowId,
+  resolveCapabilityConfigPatch,
+} from './capabilityTools';
 
 describe('capabilityTools', () => {
   describe('isCapabilityTool', () => {
-    it('recognises memory and web browsing', () => {
+    it('recognises memory, web browsing and the search a model does on its own', () => {
       expect(isCapabilityTool(MemoryManifest.identifier)).toBe(true);
       expect(isCapabilityTool(WebBrowsingManifest.identifier)).toBe(true);
+      expect(isCapabilityTool(ModelBuiltinSearchRowId)).toBe(true);
     });
 
     it('leaves ordinary skills on the plugin policy', () => {
@@ -41,6 +46,18 @@ describe('capabilityTools', () => {
       });
       expect(resolveCapabilityConfigPatch(WebBrowsingManifest.identifier, 'pinned')).toEqual({
         searchMode: 'auto',
+      });
+    });
+
+    // ROOT CAUSE (self-use branch): the model's own search had no switch of its
+    // own — it was a setting under the web browsing row, and the two searches
+    // could not be listed, or switched, apart from each other.
+    it('switches the search a model does on its own through its own chatConfig field', () => {
+      expect(resolveCapabilityConfigPatch(ModelBuiltinSearchRowId, 'auto')).toEqual({
+        useModelBuiltinSearch: true,
+      });
+      expect(resolveCapabilityConfigPatch(ModelBuiltinSearchRowId, 'disabled')).toEqual({
+        useModelBuiltinSearch: false,
       });
     });
 

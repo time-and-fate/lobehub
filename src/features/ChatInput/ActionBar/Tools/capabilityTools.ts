@@ -5,9 +5,18 @@ import { type AgentPluginMode } from '@lobechat/types';
 import { type LobeAgentChatConfig } from '@/types/agent';
 
 /**
+ * The row of the search a model does on its own (self-use branch). It is not a
+ * tool of any list and nothing about it is written to `agents.plugins`, but it
+ * has an id of its own so that it is switched, counted and listed like the two
+ * capabilities below — as a row apart from the web browsing tool.
+ */
+export const ModelBuiltinSearchRowId = 'lobe-model-builtin-search';
+
+/**
  * Memory and web browsing are runtime-managed builtin tools: the shared engine
  * rules (`resolveToolRules`) enable them from chatConfig — `memory.enabled` for
- * memory, `searchMode` for web browsing — instead of from `agents.plugins`.
+ * memory, `searchMode` for web browsing — instead of from `agents.plugins`. The
+ * search a model does on its own is the same kind of switch (`useModelBuiltinSearch`).
  *
  * The Tools popover still gives them the same Pinned/Auto/Disable policy as every
  * other row, so the on/off half of that policy is translated into a chatConfig
@@ -20,6 +29,10 @@ const CAPABILITY_CONFIG_PATCHES: Record<
   string,
   { off: Partial<LobeAgentChatConfig>; on: Partial<LobeAgentChatConfig> }
 > = {
+  [ModelBuiltinSearchRowId]: {
+    off: { useModelBuiltinSearch: false },
+    on: { useModelBuiltinSearch: true },
+  },
   [MemoryManifest.identifier]: {
     off: { memory: { enabled: false } },
     on: { memory: { enabled: true } },

@@ -1,24 +1,27 @@
 'use client';
 
 import { upsertConnectorEnabled } from '@lobechat/types';
-import { Button, Flexbox, type ItemType, Text } from '@lobehub/ui';
+import { Button, Flexbox, Icon, type ItemType, Text } from '@lobehub/ui';
 import isEqual from 'fast-deep-equal';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useActiveWorkspaceId } from '@/business/client/hooks/useActiveWorkspaceId';
 import { useIsWorkspaceOwner } from '@/business/client/hooks/useIsWorkspaceOwner';
 import AsyncBoundary from '@/components/AsyncBoundary';
+import { ICON_SIZE } from '@/const/iconSize';
 import { createAgentSkillStoreModal } from '@/features/AgentSkillStore';
 import ActionDropdown from '@/features/ChatInput/ActionBar/components/ActionDropdown';
+import { ModelBuiltinSearchRowId } from '@/features/ChatInput/ActionBar/Tools/capabilityTools';
 import ToolItem from '@/features/ChatInput/ActionBar/Tools/ToolItem';
+import { ToolModeSwitch } from '@/features/ChatInput/ActionBar/Tools/ToolModeSwitch';
 import { useControls } from '@/features/ChatInput/ActionBar/Tools/useControls';
 import { createStore, Provider } from '@/features/ChatInput/store';
 import { buildInstalledDetailPath } from '@/features/Marketplace/paths';
 import { useWorkspaceAwareNavigate } from '@/features/Workspace/useWorkspaceAwareNavigate';
 import { useAgentStore } from '@/store/agent';
-import { agentSelectors } from '@/store/agent/selectors';
+import { agentByIdSelectors, agentSelectors } from '@/store/agent/selectors';
 import { serverConfigSelectors, useServerConfigStore } from '@/store/serverConfig';
 import { useToolStore } from '@/store/tool';
 import { connectorSelectors } from '@/store/tool/slices/connector';
@@ -66,12 +69,16 @@ const Tools = ({ agentId, group, onOpenDetail }: Props) => {
   const config = useAgentStore(agentSelectors.getAgentConfigById(agentId));
   const plugins = config?.plugins;
   const updateAgentConfigById = useAgentStore((s) => s.updateAgentConfigById);
+  // Manual mode (self-use branch) offers a short list, and this page is where
+  // it is switched: every tool it offers is a row here, on or off.
+  const isManualMode = useAgentStore((s) => agentByIdSelectors.isManualModeById(agentId)(s));
 
   const rows = buildAgentToolRows({
     agentConnectors,
     agentId,
     chatConfig: config?.chatConfig,
     libraryOptions: tools.toolOptions,
+    listAll: isManualMode,
     plugins,
   });
 
@@ -189,52 +196,66 @@ const Tools = ({ agentId, group, onOpenDetail }: Props) => {
       : [];
   });
 
+  const modelSearchRowMeta = {
+    description: t('tools.builtins.lobe-model-builtin-search.description'),
+    icon: <Icon icon={Search} size={ICON_SIZE.md} />,
+    title: t('tools.builtins.lobe-model-builtin-search.title'),
+  };
+
   const list = (
     <ToolListGroup
       {...group}
       activeCount={rows.filter((row) => row.enabled).length}
       emptyText={t('settingAgent.toolsPage.group.empty')}
       fold={false}
-      total={countAvailableTools(rows, tools.totalCount)}
+      // Manual mode lists every tool it offers, so the rows are the whole count.
+      total={isManualMode ? rows.length : countAvailableTools(rows, tools.totalCount)}
       addControl={
-        <ActionDropdown
-          maxWidth={400}
-          menu={{ items: [], style: { maxHeight: 'unset', overflowY: 'visible' } }}
-          minWidth={400}
-          open={open}
-          placement="bottomLeft"
-          popupProps={{ style: { padding: 0 } }}
-          trigger="click"
-          popupRender={() => (
-            <ProfilePopoverContent
-              toolsOnly
-              items={items}
-              onClose={() => setOpen(false)}
-              onConnectForAgent={
-                isComposioEnabled && tools.canEdit
-                  ? () => {
-                      setOpen(false);
-                      createAgentSkillStoreModal(agentId);
-                    }
-                  : undefined
-              }
-            />
-          )}
-          positionerProps={{
-            collisionAvoidance: { align: 'flip', fallbackAxisSide: 'end', side: 'flip' },
-            collisionBoundary:
-              typeof document === 'undefined' ? undefined : document.documentElement,
-            positionMethod: 'fixed',
-          }}
-          onOpenChange={setOpen}
-        >
-          <Button disabled={!tools.canEdit} icon={PlusIcon} size="small" variant="ghost">
-            {t('settingAgent.agentTools.add')}
-          </Button>
-        </ActionDropdown>
+        // Every offered tool already has its row in manual mode.
+        isManualMode ? undefined : (
+          <ActionDropdown
+            maxWidth={400}
+            menu={{ items: [], style: { maxHeight: 'unset', overflowY: 'visible' } }}
+            minWidth={400}
+            open={open}
+            placement="bottomLeft"
+            popupProps={{ style: { padding: 0 } }}
+            trigger="click"
+            popupRender={() => (
+              <ProfilePopoverContent
+                toolsOnly
+                items={items}
+                onClose={() => setOpen(false)}
+                onConnectForAgent={
+                  isComposioEnabled && tools.canEdit
+                    ? () => {
+                        setOpen(false);
+                        createAgentSkillStoreModal(agentId);
+                      }
+                    : undefined
+                }
+              />
+            )}
+            positionerProps={{
+              collisionAvoidance: { align: 'flip', fallbackAxisSide: 'end', side: 'flip' },
+              collisionBoundary:
+                typeof document === 'undefined' ? undefined : document.documentElement,
+              positionMethod: 'fixed',
+            }}
+            onOpenChange={setOpen}
+          >
+            <Button disabled={!tools.canEdit} icon={PlusIcon} size="small" variant="ghost">
+              {t('settingAgent.agentTools.add')}
+            </Button>
+          </ActionDropdown>
+        )
       }
       rows={rows.map(({ canDisable, enabled, id, inLibrary, ownConnection }) => {
         const libraryConnection = libraryConnectionOf(id);
+        // The search a model does on its own is a row apart from the web browsing
+        // tool (self-use branch). It is no plugin of any list, so the row brings
+        // its own name, and there are no tool details to open.
+        const isModelSearch = id === ModelBuiltinSearchRowId;
         return (
           <PluginTag
             useAllMetaList
@@ -245,6 +266,7 @@ const Tools = ({ agentId, group, onOpenDetail }: Props) => {
             pluginId={id}
             removable={false}
             showAuthor={inWorkspace}
+            standaloneMeta={isModelSearch ? modelSearchRowMeta : undefined}
             variant="row"
             connection={
               ownConnection ? ownConnectionNote : libraryConnection && libraryConnectionNote
@@ -272,7 +294,7 @@ const Tools = ({ agentId, group, onOpenDetail }: Props) => {
                 />
               )
             }
-            onOpen={onOpenDetail}
+            onOpen={isModelSearch ? undefined : onOpenDetail}
             onToggle={(on) => setEnabled(id, ownConnection, on)}
           />
         );
@@ -286,7 +308,11 @@ const Tools = ({ agentId, group, onOpenDetail }: Props) => {
       isLoading={isValidating}
       onRetry={revalidate}
     >
-      {list}
+      {/* The mode above the list: it decides which tools the list holds. */}
+      <Flexbox gap={12}>
+        <ToolModeSwitch />
+        {list}
+      </Flexbox>
     </AsyncBoundary>
   );
 };

@@ -280,6 +280,8 @@ vi.mock('@/store/agent', () => ({
 vi.mock('@/store/agent/selectors', () => ({
   agentByIdSelectors: {
     getAgencyConfigById: () => () => agentStore.rawAgencyConfig,
+    // Manual mode (self-use branch) is what `isChatMode` stands for here.
+    isManualModeById: () => () => agentStore.isChatMode,
     isWorkspaceAgentById: () => () => false,
   },
   agentSelectors: {

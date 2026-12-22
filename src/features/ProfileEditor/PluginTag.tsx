@@ -162,6 +162,12 @@ export interface PluginTagProps {
    * @default false
    */
   showDesktopOnlyLabel?: boolean;
+  /**
+   * The metadata of a row that is no plugin of any list — the search a model
+   * does on its own, say — in place of what those lists hold for the others.
+   * The row then reads as installed and is never looked up remotely.
+   */
+  standaloneMeta?: { description?: string; icon?: React.ReactNode; title: string };
   /** In a row, replaces the kind label, e.g. where a skill comes from. */
   tagLabel?: string;
   /**
@@ -198,6 +204,7 @@ const PluginTag = memo<PluginTagProps>(
     enabled = true,
     onToggle,
     onOpen,
+    standaloneMeta,
     tagLabel,
   }) => {
     const isDarkMode = useIsDark();
@@ -266,6 +273,17 @@ const PluginTag = memo<PluginTagProps>(
 
     // Try to find in local lists first (including Composio and LobehubSkill)
     const localMeta = useMemo(() => {
+      // A row that is no plugin of any list brings what the lists hold for the others.
+      if (standaloneMeta)
+        return {
+          availableInWeb: true,
+          description: standaloneMeta.description,
+          isInstalled: true,
+          standaloneIcon: standaloneMeta.icon,
+          title: standaloneMeta.title,
+          type: 'builtin' as const,
+        };
+
       // Agent-owned/mounted connector: resolve as installed even though it isn't
       // in the user-scoped stores. The icon still comes from the normal
       // resolution below (composio/lobehub/builtin/plugin), with an MCP fallback
@@ -410,6 +428,7 @@ const PluginTag = memo<PluginTagProps>(
       allLobehubSkillServers,
       customConnectors,
       marketplaceConnectors,
+      standaloneMeta,
       t,
       useAllMetaList,
     ]);
@@ -458,6 +477,9 @@ const PluginTag = memo<PluginTagProps>(
           />
         );
       }
+
+      // A row that is no plugin of any list, with the icon its caller chose
+      if ('standaloneIcon' in meta && meta.standaloneIcon) return meta.standaloneIcon;
 
       // Composio type has icon property
       if (meta.type === 'composio' && 'icon' in meta && 'label' in meta) {

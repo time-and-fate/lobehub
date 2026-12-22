@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/hooks/usePermission';
 import { useAgentStore } from '@/store/agent';
 import { chatConfigByIdSelectors } from '@/store/agent/selectors';
-import { aiModelSelectors, aiProviderSelectors, useAiInfraStore } from '@/store/aiInfra';
+import { aiModelSelectors, useAiInfraStore } from '@/store/aiInfra';
 import { densityTokens } from '@/styles/density.stylex';
 import { type SearchMode } from '@/types/search';
 
@@ -18,7 +18,6 @@ import { useAgentId } from '../../hooks/useAgentId';
 import { useEffectiveModel } from '../../hooks/useEffectiveModel';
 import { useUpdateAgentConfig } from '../../hooks/useUpdateAgentConfig';
 import FCSearchModel from './FCSearchModel';
-import ModelBuiltinSearch, { useIsModelSearchLocked } from './ModelBuiltinSearch';
 
 const styles = stylex.create({
   active: { backgroundColor: cssVar.colorFillTertiary, backgroundImage: 'none' },
@@ -89,60 +88,48 @@ const Item = memo<NetworkOption>(({ value, description, icon, label }) => {
   );
 });
 
-export const useSearchAdvancedVisibility = () => {
+/**
+ * Whether the web browsing capability row has a setting of its own: the helper
+ * model that runs its searches when the chat model cannot call tools.
+ *
+ * `searchEnabled` is the row's own on/off — the helper model is offered only
+ * while the web browsing tool is on. The search a model does on its own is a
+ * row of its own (self-use branch, see `ModelBuiltinSearch`), so nothing of it
+ * sits under the web browsing row.
+ */
+export const useSearchAdvancedVisibility = ({
+  searchEnabled = true,
+}: { searchEnabled?: boolean } = {}) => {
   const agentId = useAgentId();
   const { model, provider } = useEffectiveModel(agentId);
 
   const supportFC = useAiInfraStore(aiModelSelectors.isModelSupportToolUse(model, provider));
-  const isProviderHasBuiltinSearchConfig = useAiInfraStore(
-    aiProviderSelectors.isProviderHasBuiltinSearchConfig(provider),
-  );
-  const isModelHasBuiltinSearchConfig = useAiInfraStore(
-    aiModelSelectors.isModelHasBuiltinSearchConfig(model, provider),
-  );
-  const modelBuiltinSearchImpl = useAiInfraStore(
-    aiModelSelectors.modelBuiltinSearchImpl(model, provider),
-  );
-  const isModelSearchLocked = useIsModelSearchLocked(model, provider);
 
-  // The model's own search is a switch of its own (self-use branch). It is
-  // offered whenever the model or its provider has one to use, whether or not
-  // the web browsing tool is on; a model that cannot stop searching shows it
-  // locked (see `ModelBuiltinSearch`).
-  const showModelBuiltinSearch =
-    isModelSearchLocked || isModelHasBuiltinSearchConfig || isProviderHasBuiltinSearchConfig;
+  const showFCSearchModel = searchEnabled && !supportFC;
 
-  // The helper model serves the web browsing tool, which is the other switch: the
-  // model's own search being on does not put the tool away.
-  const showFCSearchModel = !supportFC && (!modelBuiltinSearchImpl || !isModelSearchLocked);
-
-  return {
-    hasControls: showModelBuiltinSearch || showFCSearchModel,
-    showFCSearchModel,
-    showModelBuiltinSearch,
-  };
+  return { hasControls: showFCSearchModel, showFCSearchModel };
 };
 
 /**
- * The settings of the web browsing capability row: the model's own search, a
- * switch independent of the row's on/off (self-use branch), and the model that
- * runs the function-calling search. Extracted so both the Tools popover and the
- * agent Tools settings page can host it cleanly.
+ * The settings of the web browsing capability row: the model that runs its
+ * function-calling searches. Extracted so both the Tools popover and the agent
+ * Tools settings page can host it cleanly.
  */
-export const SearchAdvancedControls = memo<{ showDivider?: boolean }>(({ showDivider = true }) => {
-  const { allowed: canCreate } = usePermission('create_content');
-  const { hasControls, showFCSearchModel, showModelBuiltinSearch } = useSearchAdvancedVisibility();
+export const SearchAdvancedControls = memo<{ searchEnabled?: boolean; showDivider?: boolean }>(
+  ({ searchEnabled = true, showDivider = true }) => {
+    const { allowed: canCreate } = usePermission('create_content');
+    const { hasControls, showFCSearchModel } = useSearchAdvancedVisibility({ searchEnabled });
 
-  if (!hasControls) return null;
+    if (!hasControls) return null;
 
-  return (
-    <>
-      {showDivider && <Divider style={{ margin: 0 }} />}
-      {showModelBuiltinSearch && <ModelBuiltinSearch disabled={!canCreate} />}
-      {showFCSearchModel && <FCSearchModel disabled={!canCreate} />}
-    </>
-  );
-});
+    return (
+      <>
+        {showDivider && <Divider style={{ margin: 0 }} />}
+        {showFCSearchModel && <FCSearchModel disabled={!canCreate} />}
+      </>
+    );
+  },
+);
 
 SearchAdvancedControls.displayName = 'SearchAdvancedControls';
 
@@ -150,8 +137,8 @@ const Controls = memo(() => {
   const { t } = useTranslation('chat');
 
   // The web browsing tool, which every model can do without: a model that
-  // cannot stop searching keeps searching with the tool off, and says so in the
-  // settings below.
+  // searches on its own keeps searching with the tool off, and has a row of its
+  // own for that switch.
   const options: NetworkOption[] = [
     {
       description: t('search.mode.off.desc'),

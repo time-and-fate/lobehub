@@ -391,7 +391,9 @@ const AgentWorkingSidebar = memo<AgentWorkingSidebarProps>(({ availableWidth }) 
     workingDirectory: sourceWorkingDirectory ?? workingDirectory,
   });
   const paramsAvailable = !isHetero;
-  const toolsAvailable = !isHetero && !isChatMode;
+  // Both modes list their tools here (self-use branch): manual mode turns its
+  // tools, and the mode itself, on and off in this tab.
+  const toolsAvailable = !isHetero;
   // The in-app browser pages are renderer-retained Electron webviews — desktop only.
   const browserAvailable = isDesktop;
   const terminalAvailable = isDesktop;
@@ -510,10 +512,14 @@ const AgentWorkingSidebar = memo<AgentWorkingSidebarProps>(({ availableWidth }) 
   const pinnedTabsAgentKey = activeAgentId ?? 'default';
   const defaultOpenedTabs = useMemo(
     () =>
-      [filesAvailable && 'files', 'skills', isHetero ? 'claudeMemory' : 'documents'].filter(
-        (tab): tab is string => !!tab && isAvailableTab(tab),
-      ),
-    [filesAvailable, isAvailableTab, isHetero],
+      [
+        filesAvailable && 'files',
+        // Manual mode opens on its tools (self-use branch); documents are what
+        // an agent writes, which a manual run never does.
+        isChatMode ? 'tools' : 'skills',
+        isHetero ? 'claudeMemory' : isChatMode ? 'skills' : 'documents',
+      ].filter((tab): tab is string => !!tab && isAvailableTab(tab)),
+    [filesAvailable, isAvailableTab, isChatMode, isHetero],
   );
   const [openTabsByContext, setOpenTabsByContext] = useLocalStorageState<Record<string, string[]>>(
     OPEN_TABS_STORAGE_KEY,

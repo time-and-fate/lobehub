@@ -275,10 +275,12 @@ const useConversationPlusMenuItems = ({
   }, [close, isParamsPanelActive, openWorkingSidebar, toggleRightPanel]);
 
   return useMemo<ActionDropdownMenuItems>(() => {
-    // Manual mode (self-use branch) has the Tools popover as its control panel,
-    // so the route to it stays; it is also where the mode is switched.
+    // Both modes reach their tools through the Tools tab of the working sidebar
+    // (self-use branch keeps it for manual mode): the tab switches the mode and
+    // holds the tools the agent chose, so manual mode lists it for a model that
+    // cannot call tools as well.
     const toolsItems: ActionDropdownMenuItems =
-      (isAgentModeEnabled || isManualMode) && enableFC ? [toolsMenuItem] : [];
+      (isAgentModeEnabled && enableFC) || isManualMode ? [toolsMenuItem] : [];
 
     // Memory and web search are activation entries of the Tools popover now: they
     // live in its "Auto" group, can be disabled there, and carry their own settings,

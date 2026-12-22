@@ -8,6 +8,12 @@ export interface LibraryToolOption {
   canDisable: boolean;
   enabled: boolean;
   id: string;
+  /**
+   * A connection that is not usable yet. The picker offers a link to its
+   * settings instead of a switch, so a list of every tool leaves it out while
+   * it is off.
+   */
+  unavailableMcp?: unknown;
 }
 
 /** One row of the agent's tool list: one tool, whichever connection serves it. */
@@ -26,6 +32,11 @@ interface BuildAgentToolRowsParams {
   agentId: string;
   chatConfig?: Parameters<typeof getConnectorMode>[2];
   libraryOptions: LibraryToolOption[];
+  /**
+   * List every tool the library offers this agent, on or off. Manual mode
+   * (self-use branch) offers a short list, and the page is where it is switched.
+   */
+  listAll?: boolean;
   plugins: AgentPluginEntry[] | undefined;
 }
 
@@ -42,6 +53,7 @@ export const buildAgentToolRows = ({
   agentConnectors,
   agentId,
   chatConfig,
+  listAll = false,
   libraryOptions,
   plugins,
 }: BuildAgentToolRowsParams): AgentToolRow[] => {
@@ -56,7 +68,7 @@ export const buildAgentToolRows = ({
   for (const option of libraryOptions) {
     if (listed.has(option.id)) continue;
     const ownConnection = owned.get(option.id);
-    if (!option.enabled && !ownConnection) continue;
+    if (!option.enabled && !ownConnection && (!listAll || option.unavailableMcp)) continue;
 
     listed.add(option.id);
     rows.push({

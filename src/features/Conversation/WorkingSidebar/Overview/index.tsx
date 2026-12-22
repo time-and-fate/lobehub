@@ -15,6 +15,7 @@ import {
   GitBranchIcon,
   GitForkIcon,
   LaptopIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +31,7 @@ import type { TopicPullRequestView } from '@/features/TopicPullRequests/pullRequ
 import WorkSummaryCard from '@/features/Work/WorkSummaryCard';
 import { gitService } from '@/services/git';
 import { useAgentStore } from '@/store/agent';
-import { agentSelectors } from '@/store/agent/selectors';
+import { agentByIdSelectors, agentSelectors } from '@/store/agent/selectors';
 import { useChatStore } from '@/store/chat';
 import { dbMessageSelectors, topicSelectors } from '@/store/chat/selectors';
 import {
@@ -130,6 +131,11 @@ const Overview = memo<OverviewProps>(
     const { t: tDevice } = useTranslation('device');
     const { tokens } = useDensity();
     const isHetero = useAgentStore(agentSelectors.isCurrentAgentHeterogeneous);
+    // A manual run (self-use branch) uses no execution environment: the card
+    // names the mode and leads to the tools instead of to an agent's work.
+    const isManualMode = useAgentStore((s) =>
+      agentId ? agentByIdSelectors.isManualModeById(agentId)(s) : false,
+    );
     const tunnelsEnabled = useUserStore(labPreferSelectors.enableDeviceTunnel);
     const topicId = useChatStore((s) => s.activeTopicId);
     const topicStatus = useChatStore((s) => topicSelectors.currentActiveTopic(s)?.status);
@@ -552,9 +558,15 @@ const Overview = memo<OverviewProps>(
         {!environmentAvailable && !topicId && visibleWorks.length === 0 && (
           <Center {...sectionProps()} paddingBlock={tokens.space3xl}>
             <Empty
-              description={t('workingPanel.overview.empty')}
-              icon={BoxesIcon}
-              title={t('workingPanel.overview.emptyTitle')}
+              icon={isManualMode ? WrenchIcon : BoxesIcon}
+              description={t(
+                isManualMode ? 'workingPanel.overview.manual.empty' : 'workingPanel.overview.empty',
+              )}
+              title={t(
+                isManualMode
+                  ? 'workingPanel.overview.manual.emptyTitle'
+                  : 'workingPanel.overview.emptyTitle',
+              )}
             />
           </Center>
         )}
@@ -579,6 +591,14 @@ const Overview = memo<OverviewProps>(
               trailing={<ChevronRight />}
               value={t('workingPanel.overview.files')}
               onClick={() => onOpenTab('files')}
+            />
+          )}
+          {isManualMode && (
+            <OverviewRow
+              icon={WrenchIcon}
+              trailing={<ChevronRight />}
+              value={t('tools.picker.title', { ns: 'setting' })}
+              onClick={() => onOpenTab('tools')}
             />
           )}
           <OverviewRow

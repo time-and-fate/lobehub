@@ -44,11 +44,15 @@ import { LobehubSkillStatus } from '@/store/tool/slices/lobehubSkillStore/types'
 import { useAgentId } from '../../hooks/useAgentId';
 import { useUpdateAgentConfig } from '../../hooks/useUpdateAgentConfig';
 import { closeToolDetailPopovers } from '../components/useDetailPopoverState';
-import { MemoryCapabilityPanel } from '../Memory/Controls';
 import { useMemoryEnabled } from '../Memory/useMemoryEnabled';
-import { SearchAdvancedControls } from '../Search/Controls';
+import { useModelBuiltinSearchRow } from '../Search/ModelBuiltinSearch';
 import { useAgentMenuConnectors, useUnpinDeletedConnector } from './agentMenuConnectors';
-import { isCapabilityTool, resolveCapabilityConfigPatch } from './capabilityTools';
+import { buildCapabilityRows } from './capabilityRows';
+import {
+  isCapabilityTool,
+  ModelBuiltinSearchRowId,
+  resolveCapabilityConfigPatch,
+} from './capabilityTools';
 import ComposioServerItem from './ComposioServerItem';
 import ComposioSkillIcon from './ComposioSkillIcon';
 import { DETAIL_ICON_SIZE, SKILL_ICON_SIZE } from './constants';
@@ -68,9 +72,7 @@ import { usePluginRowUninstall } from './usePluginRowUninstall';
 
 type SkillPolicyMode = 'auto' | 'disabled';
 
-// Capability rows offer the same two states as any other skill row. The web
-// browsing row is the application's tool alone (self-use branch): the search of a
-// model that cannot stop searching is a separate switch in the row's settings.
+// Capability rows offer the same two states as any other skill row.
 const CAPABILITY_MODES: SkillPolicyMode[] = ['auto', 'disabled'];
 
 interface SkillDeleteConfig {
@@ -180,12 +182,18 @@ export const useControls = ({
   const isMemoryCapabilityEnabled = useMemoryEnabled(agentId);
   const searchMode = useAgentStore((s) => chatConfigByIdSelectors.getSearchModeById(agentId)(s));
   const isSearchCapabilityEnabled = searchMode !== 'off';
+  const {
+    enabled: isModelSearchEnabled,
+    locked: isModelSearchLocked,
+    offered: isModelSearchOffered,
+  } = useModelBuiltinSearchRow();
   const disabledCapabilityIds = useMemo(() => {
     const ids = new Set<string>();
     if (!isMemoryCapabilityEnabled) ids.add(MemoryManifest.identifier);
     if (!isSearchCapabilityEnabled) ids.add(WebBrowsingManifest.identifier);
+    if (!isModelSearchEnabled) ids.add(ModelBuiltinSearchRowId);
     return ids;
-  }, [isMemoryCapabilityEnabled, isSearchCapabilityEnabled]);
+  }, [isMemoryCapabilityEnabled, isModelSearchEnabled, isSearchCapabilityEnabled]);
 
   const updateSkillPolicy = useCallback(
     async (id: string, mode: SkillPolicyMode) => {
@@ -433,13 +441,17 @@ export const useControls = ({
           )
         }
         trailingClassName={
-          stylex.props(styles.toolTrailing, policyOpenId === id && styles.toolTrailingVisible)
-            .className
+          stylex.props(
+            styles.toolTrailing,
+            // Manual mode is switched through these menus (self-use branch), so
+            // they stay in view instead of waiting for the row to be hovered.
+            ((isManualMode && !enabledOnly) || policyOpenId === id) && styles.toolTrailingVisible,
+          ).className
         }
         onContextMenu={enabledOnly && !action ? undefined : () => openSkillPolicyMenu(id)}
       />
     ),
-    [detailPlacement, enabledOnly, openSkillPolicyMenu, policyOpenId],
+    [detailPlacement, enabledOnly, isManualMode, openSkillPolicyMenu, policyOpenId],
   );
 
   const createManagedSkillItem = useCallback(
@@ -818,60 +830,31 @@ export const useControls = ({
     [filteredBuiltinList, t, createManagedSkillItem],
   );
 
-  // Search and memory expose their own settings alongside the on/off choice.
+  // Memory, web browsing and the search a model does on its own are switched
+  // from chatConfig and carry their settings under the same "..." menu; see
+  // `capabilityRows.tsx`.
   const capabilityItems: SkillMenuItem[] = useMemo(
     () =>
-      [
-        {
-          enabled: isMemoryCapabilityEnabled,
-          manifest: MemoryManifest,
-          panelExtra: <MemoryCapabilityPanel />,
-          supportedModes: CAPABILITY_MODES,
+      buildCapabilityRows({
+        createManagedSkillItem,
+        isMemoryEnabled: isMemoryCapabilityEnabled,
+        isSearchEnabled: isSearchCapabilityEnabled,
+        modelSearch: {
+          enabled: isModelSearchEnabled,
+          locked: isModelSearchLocked,
+          offered: isModelSearchOffered,
         },
-        {
-          enabled: isSearchCapabilityEnabled,
-          manifest: WebBrowsingManifest,
-          panelExtra: <SearchAdvancedControls />,
-          supportedModes: CAPABILITY_MODES,
-        },
-      ].map(({ enabled, manifest, panelExtra, supportedModes }) => {
-        const { identifier } = manifest;
-        const avatar = manifest.meta?.avatar;
-        const title = t(`tools.builtins.${identifier}.title` as any, { defaultValue: identifier });
-
-        return createManagedSkillItem({
-          extraTag: officialTag,
-          icon: avatar ? (
-            <Avatar avatar={avatar} shape={'square'} size={SKILL_ICON_SIZE} />
-          ) : (
-            <Icon icon={SkillsIcon} size={SKILL_ICON_SIZE} />
-          ),
-          id: identifier,
-          modeOverride: enabled ? 'auto' : 'disabled',
-          panelExtra,
-          popoverContent: (
-            <ToolItemDetailPopover
-              identifier={identifier}
-              sourceLabel={t('skillStore.tabs.lobehub')}
-              title={title}
-              description={t(`tools.builtins.${identifier}.description` as any, {
-                defaultValue: '',
-              })}
-              icon={
-                avatar ? (
-                  <Avatar avatar={avatar} shape={'square'} size={36} />
-                ) : (
-                  <Icon icon={SkillsIcon} size={DETAIL_ICON_SIZE} />
-                )
-              }
-            />
-          ),
-          searchText: `${title} ${identifier}`,
-          supportedModes,
-          title,
-        });
+        t,
       }),
-    [createManagedSkillItem, isMemoryCapabilityEnabled, isSearchCapabilityEnabled, t],
+    [
+      createManagedSkillItem,
+      isMemoryCapabilityEnabled,
+      isModelSearchEnabled,
+      isModelSearchLocked,
+      isModelSearchOffered,
+      isSearchCapabilityEnabled,
+      t,
+    ],
   );
 
   // Connector MCP rows (custom and marketplace). Toggling adds the identifier to
@@ -1067,9 +1050,11 @@ export const useControls = ({
       type: 'group' as const,
     },
   ];
+  // Manual mode (self-use branch) offers a short list, so it shows its enabled
+  // and disabled rows together instead of one group behind the filter.
   const marketItems: ItemType[] = enabledOnly
     ? autoItems
-    : normalizedSearchKeyword
+    : normalizedSearchKeyword || isManualMode
       ? groups.filter((group) => group.children.length > 0)
       : filter === 'auto'
         ? autoItems
@@ -1081,7 +1066,7 @@ export const useControls = ({
       empty={!marketItems.length}
       filter={filter}
       query={searchKeyword}
-      showFilter={!enabledOnly}
+      showFilter={!enabledOnly && !isManualMode}
       onFilterChange={setFilter}
       onSearchChange={setSearchKeyword}
     />

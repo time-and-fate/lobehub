@@ -39,13 +39,16 @@ const SettingsSlot = ({ content, title }: { content: ReactNode; title: string })
 
 const SearchSettingsSlot = ({ enabled }: { enabled: boolean }) => {
   const { t } = useTranslation('setting');
-  const { hasControls } = useSearchAdvancedVisibility();
+  const { hasControls } = useSearchAdvancedVisibility({ searchEnabled: enabled });
 
-  if (!enabled || !hasControls) return <Center flex={'none'} width={24} />;
+  // What is left under the web browsing row is its helper model, which serves
+  // the tool alone and waits for it to be on. The search a model does on its
+  // own is a row of its own (self-use branch), with no setting besides its switch.
+  if (!hasControls) return <Center flex={'none'} width={24} />;
 
   return (
     <SettingsSlot
-      content={<SearchAdvancedControls showDivider={false} />}
+      content={<SearchAdvancedControls searchEnabled={enabled} showDivider={false} />}
       title={t('tools.builtins.configure')}
     />
   );

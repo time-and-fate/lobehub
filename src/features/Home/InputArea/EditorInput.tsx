@@ -1,3 +1,4 @@
+import { type ChatInputActionsProps } from '@lobehub/editor/react';
 import { ActionIcon, Flexbox, Tooltip } from '@lobehub/ui';
 import { PlusIcon } from 'lucide-react';
 import { memo, type ReactNode, useMemo } from 'react';
@@ -11,6 +12,7 @@ import {
   type SendButtonHandler,
 } from '@/features/ChatInput';
 import ActionBar from '@/features/ChatInput/ActionBar';
+import Tools from '@/features/ChatInput/ActionBar/Tools';
 import DeviceSwitcher from '@/features/ChatInput/ControlBar/DeviceSwitcher';
 import { resolveControlBarView } from '@/features/ChatInput/ControlBar/resolveControlBarView';
 import { useStagedProjectDirectoryId } from '@/features/ChatInput/ControlBar/useProjectTopicDirectory';
@@ -173,6 +175,17 @@ const HomeEditorInput = memo<HomeEditorInputProps>(
       [],
     );
 
+    // A manual-mode agent turns its tools on and off in the Tools popover
+    // (self-use branch). Home has no working sidebar to hand a row to, so the
+    // popover itself sits beside the `+`; Agent mode keeps the message rows only.
+    const isManualMode = useAgentStore((s) =>
+      agentId ? agentByIdSelectors.isManualModeById(agentId)(s) : false,
+    );
+    const extraActionItems = useMemo<ChatInputActionsProps['items']>(
+      () => (isManualMode ? [{ children: <Tools key="tools" />, key: 'tools' }] : []),
+      [isManualMode],
+    );
+
     return (
       <ChatInputProvider
         agentId={agentId}
@@ -213,7 +226,11 @@ const HomeEditorInput = memo<HomeEditorInputProps>(
               {isAgentConfigLoading ? (
                 <ActionIcon disabled icon={PlusIcon} size={'small'} />
               ) : (
-                <ActionBar disableCollapse dropdownPlacement="bottomLeft" />
+                <ActionBar
+                  disableCollapse
+                  dropdownPlacement="bottomLeft"
+                  extraActionItems={extraActionItems}
+                />
               )}
               <ExecutionEnvironmentControls agentId={agentId} />
             </Flexbox>

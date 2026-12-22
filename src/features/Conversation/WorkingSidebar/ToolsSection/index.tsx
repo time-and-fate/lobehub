@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { buildAgentProfileTabPath } from '@/features/AgentProfileTabs/tabOptions';
 import { ScrollSignalProvider } from '@/features/ChatInput/ActionBar/Tools/ScrollSignalContext';
+import { ToolModeSwitch } from '@/features/ChatInput/ActionBar/Tools/ToolModeSwitch';
 import ToolsList from '@/features/ChatInput/ActionBar/Tools/ToolsList';
 import { useControls } from '@/features/ChatInput/ActionBar/Tools/useControls';
 import { useEffectiveModel } from '@/features/ChatInput/hooks/useEffectiveModel';
@@ -14,6 +15,7 @@ import { SkillSection } from '@/features/SkillsList';
 import { useWorkspaceAwareNavigate } from '@/features/Workspace/useWorkspaceAwareNavigate';
 import { useModelSupportToolUse } from '@/hooks/useModelSupportToolUse';
 import { useAgentStore } from '@/store/agent';
+import { agentByIdSelectors } from '@/store/agent/selectors';
 import { sidebarRow } from '@/styles/density.stylex';
 
 const styles = stylex.create({
@@ -33,6 +35,13 @@ const styles = stylex.create({
     borderBlockEndStyle: 'solid',
     borderBlockEndColor: cssVar.colorFill,
   },
+  notice: {
+    paddingBlock: '4px',
+    paddingInline: '10px',
+    fontSize: 12,
+    lineHeight: '18px',
+    color: cssVar.colorTextDescription,
+  },
   root: {
     display: 'flex',
     flexDirection: 'column',
@@ -47,6 +56,9 @@ const ToolsSidebarContent = ({ agentId }: { agentId: string }) => {
   const navigate = useWorkspaceAwareNavigate();
   const { model, provider } = useEffectiveModel(agentId);
   const enableFC = useModelSupportToolUse(model, provider);
+  // Manual mode (self-use branch) has no always-on tools: this tab is where
+  // its tools are turned on and off, and where the mode itself is switched.
+  const isManualMode = useAgentStore((s) => agentByIdSelectors.isManualModeById(agentId)(s));
 
   const manageAction = agentId ? (
     <ActionIcon
@@ -58,11 +70,32 @@ const ToolsSidebarContent = ({ agentId }: { agentId: string }) => {
     />
   ) : undefined;
 
-  const { enabledSections, isPolicyMenuOpen, marketHeader } = useControls({
+  const { enabledSections, isPolicyMenuOpen, marketHeader, marketItems } = useControls({
     detailPlacement: 'leftTop',
-    enabledOnly: true,
+    enabledOnly: !isManualMode,
     headerAction: manageAction,
   });
+
+  // A model without tool calls cannot use these tools. Manual mode (self-use
+  // branch) keeps the list all the same: the tools stay as the agent's choice
+  // for a model that can call them, and the search a model does on its own
+  // needs no tool calls at all.
+  if (isManualMode) {
+    return (
+      <Flexbox className={stylex.props(styles.root).className} gap={0}>
+        <div {...stylex.props(styles.header)}>{marketHeader}</div>
+        <ToolModeSwitch />
+        <ScrollSignalProvider className={stylex.props(styles.body).className}>
+          {!enableFC && <div {...stylex.props(styles.notice)}>{t('tools.picker.disabled')}</div>}
+          <ToolsList
+            detailPlacement="leftTop"
+            detailPopoverDisabled={isPolicyMenuOpen}
+            items={marketItems}
+          />
+        </ScrollSignalProvider>
+      </Flexbox>
+    );
+  }
 
   if (!enableFC) {
     return (
@@ -75,6 +108,7 @@ const ToolsSidebarContent = ({ agentId }: { agentId: string }) => {
   return (
     <Flexbox className={stylex.props(styles.root).className} gap={0}>
       <div {...stylex.props(styles.header)}>{marketHeader}</div>
+      <ToolModeSwitch />
       <ScrollSignalProvider className={stylex.props(styles.body).className}>
         <Flexbox gap={12}>
           {enabledSections.map((section) => (

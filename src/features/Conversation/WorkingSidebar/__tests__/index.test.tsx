@@ -1127,7 +1127,11 @@ describe('AgentWorkingSidebar — tab strip', () => {
     expect(screen.queryByRole('button', { name: 'topicComment.title' })).not.toBeInTheDocument();
   });
 
-  it('renders Tools tab for standard agents and hides it in chat or heterogeneous mode', async () => {
+  // ROOT CAUSE (self-use branch): manual mode was treated like the retired Chat
+  // mode here, which hid the Tools tab — the one place in a conversation that
+  // lists the manual tools and switches the mode, so the `+` > Tools row led
+  // nowhere. Manual mode keeps the tab; a heterogeneous agent has none.
+  it('renders the Tools tab for standard agents, keeps it in manual mode and hides it for a heterogeneous agent', async () => {
     agentStore.activeAgentId = 'agent';
     localStorageState.openTabsByContext = { 'draft:agent:none': ['tools', 'params'] };
     globalStore.status.workingSidebarTab = 'tools';
@@ -1137,11 +1141,24 @@ describe('AgentWorkingSidebar — tab strip', () => {
 
     agentStore.isChatMode = true;
     rerender(<AgentWorkingSidebar availableWidth={1001} />);
-    expect(screen.queryByTestId('tools-section')).not.toBeInTheDocument();
+    expect(screen.getByTestId('tools-section')).toBeInTheDocument();
 
     agentStore.isChatMode = false;
     agentStore.isHeterogeneous = true;
     rerender(<AgentWorkingSidebar availableWidth={1002} />);
     expect(screen.queryByTestId('tools-section')).not.toBeInTheDocument();
+  });
+
+  it('opens Tools and Skills by default for a manual-mode agent', () => {
+    agentStore.activeAgentId = 'agent';
+    agentStore.isChatMode = true;
+    localStorageState.openTabsByContext = {};
+    globalStore.status.workingSidebarTab = 'overview';
+
+    render(<AgentWorkingSidebar />);
+
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-tab-key]'));
+    expect(tabs.map((tab) => tab.dataset.tabKey)).toEqual(['tools', 'skills']);
+    expect(tabs[0]).toHaveAttribute('aria-pressed', 'true');
   });
 });

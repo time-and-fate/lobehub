@@ -155,6 +155,46 @@ describe('buildAgentToolRows', () => {
       { canDisable: true, enabled: true, id: 'notion', inLibrary: true, ownConnection: undefined },
     ]);
   });
+
+  // ROOT CAUSE (self-use branch): with only the tools that are on listed, a new
+  // manual-mode agent showed one row and hid the rest behind "Add tool", so
+  // the page gave no sign of what the agent could turn on.
+  it('lists every tool the library offers, on or off, when asked for the whole list', () => {
+    const rows = buildAgentToolRows({
+      agentConnectors: [],
+      agentId: AGENT,
+      libraryOptions: [
+        option('lobe-user-memory', true),
+        option('lobe-web-browsing', false, false),
+        option('notion', false),
+        option('linear', true),
+      ],
+      listAll: true,
+      plugins: [],
+    });
+
+    expect(rows.map((row) => [row.id, row.enabled, row.canDisable])).toEqual([
+      ['lobe-user-memory', true, true],
+      ['lobe-web-browsing', false, false],
+      ['notion', false, true],
+      ['linear', true, true],
+    ]);
+  });
+
+  it('leaves a connection that is not set up yet out of the whole list while it is off', () => {
+    const rows = buildAgentToolRows({
+      agentConnectors: [],
+      agentId: AGENT,
+      libraryOptions: [
+        option('lobe-web-browsing', true),
+        { ...option('linear', false), unavailableMcp: connector('linear', { agentId: null }) },
+      ],
+      listAll: true,
+      plugins: [],
+    });
+
+    expect(rows.map((row) => row.id)).toEqual(['lobe-web-browsing']);
+  });
 });
 
 describe('countAvailableTools', () => {

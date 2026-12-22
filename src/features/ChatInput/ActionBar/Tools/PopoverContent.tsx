@@ -49,6 +49,8 @@ const styles = stylex.create({
     backgroundImage: { 'default': 'none', ':hover': 'none' },
     transition: 'color 0.2s, background 0.2s',
   },
+  notice: { color: cssVar.colorTextDescription, fontSize: 12, lineHeight: '18px' },
+  noticePadding: { paddingBlock: 2, paddingInline: 8 },
   statsItem: {
     display: 'inline-flex',
     gap: '5px',
@@ -64,11 +66,13 @@ interface PopoverContentProps {
   detailPopoverDisabled?: boolean;
   header: ReactNode;
   items: ItemType[];
+  /** A line under the mode switch on what the current model cannot do. */
+  notice?: string;
   showFooter?: boolean;
 }
 
 const PopoverContent = memo<PopoverContentProps>(
-  ({ autoCount, detailPopoverDisabled, header, items, showFooter = true }) => {
+  ({ autoCount, detailPopoverDisabled, header, items, notice, showFooter = true }) => {
     const { t } = useTranslation('setting');
     const agentId = useAgentId();
     const navigate = useWorkspaceAwareNavigate();
@@ -79,6 +83,11 @@ const PopoverContent = memo<PopoverContentProps>(
       <Flexbox gap={0}>
         <div {...stylex.props(styles.header)}>{header}</div>
         <ToolModeSwitch />
+        {notice && (
+          <div {...stylex.props(styles.notice, styles.noticePadding)} role="status">
+            {notice}
+          </div>
+        )}
         <ScrollSignalProvider
           style={{
             maxHeight: 'min(50vh, 480px)',

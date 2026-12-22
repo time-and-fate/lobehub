@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { type ActionDropdownMenuItems } from '../components/ActionDropdown';
 import SubmenuChevron from '../components/SubmenuChevron';
 import { useDetailPopoverState } from '../components/useDetailPopoverState';
+import { ToolModeSwitch } from '../Tools/ToolModeSwitch';
 import { useControls as useToolsControls } from '../Tools/useControls';
 
 type DropdownItemWithPopover = NonNullable<ActionDropdownMenuItems>[number] & {
@@ -106,7 +107,14 @@ export const usePopupToolsMenuItem = (closeDropdown: () => void) => {
         children: stripPopoverContent(marketItems as ActionDropdownMenuItems, isPolicyMenuOpen),
         extra: <SubmenuChevron />,
         footer: marketFooter,
-        header: marketHeader,
+        // The switch sits above the list wherever an agent's tools are listed
+        // (self-use branch).
+        header: (
+          <>
+            <ToolModeSwitch />
+            {marketHeader}
+          </>
+        ),
         icon: WrenchIcon,
         key: 'tools',
         label: t('tools.picker.title'),

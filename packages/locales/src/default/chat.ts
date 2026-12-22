@@ -4446,6 +4446,9 @@ export default {
     'Worktree kept: a submodule has commits no remote holds',
   'workingPanel.overview.keptWorktree.title_one': 'Worktree kept: {{count}} uncommitted file',
   'workingPanel.overview.keptWorktree.title_other': 'Worktree kept: {{count}} uncommitted files',
+  'workingPanel.overview.manual.empty':
+    'This agent uses only what is turned on under Tools, and no execution environment.',
+  'workingPanel.overview.manual.emptyTitle': 'Manual mode',
   'workingPanel.overview.outputs': 'Outputs',
   'workingPanel.overview.ports.copied': 'Link copied',
   'workingPanel.overview.ports.copy': 'Copy link',

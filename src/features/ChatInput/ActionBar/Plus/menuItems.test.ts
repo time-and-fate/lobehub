@@ -19,7 +19,10 @@ vi.mock('@/hooks/useMediaUploadAbility', () => ({
     canUploadVideo: true,
   }),
 }));
-vi.mock('@/hooks/useModelSupportToolUse', () => ({ useModelSupportToolUse: () => true }));
+const modelSupport = vi.hoisted(() => ({ toolUse: true }));
+vi.mock('@/hooks/useModelSupportToolUse', () => ({
+  useModelSupportToolUse: () => modelSupport.toolUse,
+}));
 vi.mock('@/store/agent', () => ({
   useAgentStore: (selector: (state: object) => unknown) =>
     selector({
@@ -115,4 +118,24 @@ describe('Plus menu items', () => {
 
     expect(rowKeys(result.current)).not.toContain('tools');
   });
+
+  // The row opens the working sidebar's Tools tab, which in manual mode also
+  // holds the mode switch and the tools the agent chose — so a model that
+  // cannot call tools does not take the row away. Agent mode hides it there,
+  // as before.
+  it.each([
+    ['manual', true, false],
+    ['Agent', false, true],
+  ] as const)(
+    'treats the Tools row of %s mode for a model that cannot call tools',
+    (_mode, isManualMode, isAgentModeEnabled) => {
+      agentMode.isManualMode = isManualMode;
+      agentMode.isAgentModeEnabled = isAgentModeEnabled;
+      modelSupport.toolUse = false;
+
+      const { result } = renderHook(() => useMainPlusMenuItems({ close: vi.fn() }));
+
+      expect(rowKeys(result.current).includes('tools')).toBe(isManualMode);
+    },
+  );
 });

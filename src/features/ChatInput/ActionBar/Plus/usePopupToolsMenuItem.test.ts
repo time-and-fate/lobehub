@@ -39,7 +39,10 @@ describe('usePopupToolsMenuItem', () => {
     expect(mocks.useToolsControls).toHaveBeenCalledWith({ closeDropdown });
     expect(result.current).not.toBeNull();
     expect(result.current!.key).toBe('tools');
-    expect((result.current as { header?: unknown }).header).toBe('header');
+    // The header is the picker's own with the mode switch above it (self-use
+    // branch): a popup chat has no other place to switch the mode.
+    const header = (result.current as { header?: { props?: { children?: unknown[] } } }).header;
+    expect(header?.props?.children).toEqual([expect.anything(), 'header']);
     expect((result.current as { footer?: unknown }).footer).toBe('footer');
     const children = (result.current as { children?: Array<Record<string, unknown>> }).children;
     expect(children).toHaveLength(1);

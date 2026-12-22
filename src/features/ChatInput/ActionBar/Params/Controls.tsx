@@ -4,7 +4,8 @@ import {
   resolveSubAgentModel,
 } from '@lobechat/const';
 import { resolveEffectiveReasoningChatConfig } from '@lobechat/model-runtime/utils/modelExtendParams';
-import { Flexbox, Icon, SliderWithInput, Spin, Switch, TextArea } from '@lobehub/ui';
+import type { AgentToolMode } from '@lobechat/types';
+import { Flexbox, Icon, Segmented, SliderWithInput, Spin, Switch, TextArea } from '@lobehub/ui';
 import { useForm } from '@lobehub/ui/form';
 import { cssVar } from '@lobehub/ui/stylex/cssVar.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -31,6 +32,7 @@ import type { LobeAgentChatConfig, LobeAgentConfig } from '@/types/agent';
 
 import { useAgentId } from '../../hooks/useAgentId';
 import { useUpdateAgentConfig } from '../../hooks/useUpdateAgentConfig';
+import { useToolModeSwitch } from '../Tools/ToolModeSwitch';
 import { useParamsModelConfig } from './useParamsModelConfig';
 
 interface ControlsProps {
@@ -315,6 +317,7 @@ const Controls = ({ variant = 'popover' }: ControlsProps) => {
   const agentId = useAgentId();
   const { updateAgentConfig } = useUpdateAgentConfig();
   const { allowed: canCreate } = usePermission('create_content');
+  const mode = useToolModeSwitch();
   // Saving feedback belongs to this form. Keeping it here prevents a write from
   // re-rendering whichever toolbar or sidebar merely hosts the panel.
   const [updating, setUpdating] = useState(false);
@@ -509,6 +512,23 @@ const Controls = ({ variant = 'popover' }: ControlsProps) => {
         </div>
         <div {...stylex.props(styles.body)}>
           <div {...stylex.props(styles.commonSection)}>
+            {/* First row: the mode decides what the tools of this agent mean (self-use branch). */}
+            {mode.canSwitch && (
+              <ControlRow
+                tag="mode"
+                title={t('settingModel.params.panel.chatMode')}
+                tooltip={mode.description}
+                action={
+                  <Segmented
+                    disabled={!canCreate || mode.disabled}
+                    options={mode.options}
+                    size={'small'}
+                    value={mode.isManualMode ? 'manual' : 'agent'}
+                    onChange={(value) => mode.setMode(value as AgentToolMode)}
+                  />
+                }
+              />
+            )}
             <ControlRow
               tag="compression"
               title={t('settingModel.params.panel.contextCompression')}

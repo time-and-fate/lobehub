@@ -3,6 +3,8 @@ import { memo, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useModelSupportToolUse } from '@/hooks/useModelSupportToolUse';
+import { useAgentStore } from '@/store/agent';
+import { agentByIdSelectors } from '@/store/agent/selectors';
 
 import { useAgentId } from '../../hooks/useAgentId';
 import { useEffectiveModel } from '../../hooks/useEffectiveModel';
@@ -16,10 +18,17 @@ const Tools = memo(() => {
 
   const agentId = useAgentId();
   const { model, provider } = useEffectiveModel(agentId);
+  const isManualMode = useAgentStore((s) =>
+    agentId ? agentByIdSelectors.isManualModeById(agentId)(s) : false,
+  );
 
   const enableFC = useModelSupportToolUse(model, provider);
 
-  if (!enableFC)
+  // A model without tool calls cannot use these tools. Manual mode (self-use
+  // branch) keeps the panel open all the same: it holds the mode switch, the
+  // tools stay as the agent's choice for a model that can call them, and the
+  // search a model does on its own needs no tool calls at all.
+  if (!enableFC && !isManualMode)
     return (
       <ChatInputAction
         disabled
@@ -42,6 +51,7 @@ const Tools = memo(() => {
               detailPopoverDisabled={isPolicyMenuOpen}
               header={marketHeader}
               items={marketItems}
+              notice={enableFC ? undefined : t('tools.picker.disabled')}
             />
           ),
           maxWidth: 320,

@@ -4102,6 +4102,8 @@
   "workingPanel.overview.keptWorktree.submoduleTitle": "worktree 已保留：子模块中有未推送的提交",
   "workingPanel.overview.keptWorktree.title_one": "worktree 已保留：{{count}} 个未提交的文件",
   "workingPanel.overview.keptWorktree.title_other": "worktree 已保留：{{count}} 个未提交的文件",
+  "workingPanel.overview.manual.empty": "这个助理只使用在“工具”里打开的能力，不使用执行环境。",
+  "workingPanel.overview.manual.emptyTitle": "手动模式",
   "workingPanel.overview.outputs": "产物",
   "workingPanel.overview.ports.copied": "链接已复制",
   "workingPanel.overview.ports.copy": "复制链接",

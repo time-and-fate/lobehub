@@ -85,11 +85,22 @@ vi.mock('@/store/agent/selectors', () => ({
   },
   chatConfigByIdSelectors: {
     getSearchModeById: () => () => 'off',
+    getUseModelBuiltinSearchById: () => () => false,
     isChatModeById: () => () => mocks.chatMode,
   },
 }));
+// No model of these tests has a search of its own, so the row of that search
+// (self-use branch) stays out of every list here.
 vi.mock('@/store/aiInfra', () => ({
-  aiModelSelectors: { isModelBuiltinSearchInternal: () => () => false },
+  aiModelSelectors: {
+    isModelBuiltinSearchInternal: () => () => false,
+    isModelHasBuiltinSearchConfig: () => () => false,
+    isModelSupportToolUse: () => () => true,
+  },
+  aiProviderSelectors: {
+    isProviderHasBuiltinSearchConfig: () => () => false,
+    providerConfigById: () => () => undefined,
+  },
   useAiInfraStore: (selector: (state: unknown) => unknown) => selector({}),
 }));
 vi.mock('@/store/serverConfig', () => ({
