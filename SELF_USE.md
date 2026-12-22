@@ -109,9 +109,15 @@ docker compose -f docker-compose.yml -f compose.self-use.yml up -d --no-deps lob
 
 **Build self-use desktop Linux** 工作流独立于 NAS 镜像发布，仅手动触发，目标为 Arch 本机所用的 Linux x86-64。它不需要官方 Cloud 私有仓库、NAS 的配置或桌面账户信息。
 
-基线升级到 `v2.3.10`（2026-12-21）后尚未重建桌面版，已发布的 2.3.9 桌面包可以继续使用。2.3.10 的桌面构建新增了原生依赖 `node-datachannel` 和两个额外的 Vite 构建，重建时需要留意 13 GiB 的内存上限。
+2026-12-22 从 `feat/manual-mode`（`v2.3.10` 基线加手动模式改动，当时未合并进 `self-use`）构建了桌面预览版 **2.3.10-self.desktop.5.1**：
 
-在 `self-use` 分支运行该工作流，会生成带 `self.desktop` 后缀的版本。构建容器限制为 2 核、13 GiB 内存、内存加 swap 17 GiB；使用 Node 24.16.0、Bun 1.4.5，以及仓库声明的 pnpm。根项目和桌面独立 workspace 分别安装依赖，桌面安装使用已提交的 lockfile。
+- [安装包、portable 包和 PKGBUILD](https://github.com/time-and-fate/lobehub/releases/tag/desktop-v2.3.10-self.desktop.5.1)
+- [通过的构建、启动检查和发布记录](https://github.com/time-and-fate/lobehub/actions/runs/50963402294)
+- 产物源码提交：`dd26e2ae80842b3d6f9a2d3d0b5cca7e41041ce5`。
+
+2.3.10 的桌面构建比 2.3.9 多了原生依赖 `node-datachannel` 和两个额外的 Vite 构建。这次构建的内存峰值仍是 13 GiB 的上限，没有 OOM，但触发限额回收的次数是 2.3.9 那次的两倍，下次构建前宜调高上限。
+
+这个工作流可以在任何带它的分支上手动运行，生成带 `self.desktop` 后缀的版本。合并前试用开发分支时直接对它运行：发布的标题带 `(preview)`，发布说明和 `build-info.json` 写明来源分支和提交。构建容器限制为 2 核、13 GiB 内存、内存加 swap 17 GiB；使用 Node 24.16.0、Bun 1.4.5，以及仓库声明的 pnpm。根项目和桌面独立 workspace 分别安装依赖，桌面安装使用已提交的 lockfile。
 
 流程先构建 Linux x64 `.deb`，再在全新配置目录中启动打包后的程序，检查 `app://renderer` 页面、可见内容并截图。通过后才发布到本 fork 的 GitHub prerelease。发布资产包括：
 
@@ -122,6 +128,6 @@ docker compose -f docker-compose.yml -f compose.self-use.yml up -d --no-deps lob
 
 Arch 配方使用 `lobehub-desktop-self-use-bin` 包名，与官方 AUR 包声明冲突；应用名称、安装路径和 profile 身份沿用基线。配方和 portable 包均移除 Debian 更新 marker，由包管理方式负责整包更新。Core OTA 未配置 feed 和公钥。本流程不向公共 AUR 提交，也不自动替换本机安装。
 
-本轮已在 Arch 本机使用发布的原始 PKGBUILD 生成 `2.3.9_self.desktop.4.1-1` 安装包，归档路径、root 归属、程序与启动链接检查通过，未执行安装。
+2.3.9 的包已在 Arch 本机用发布的原始 PKGBUILD 生成 `2.3.9_self.desktop.4.1-1` 安装包，归档路径、root 归属、程序与启动链接检查通过，并于 2026-12-14 安装。2026-12-22 的预览版同样生成了 `2.3.10_self.desktop.5.1-1` 安装包，检查通过，并在不联网、不读取现有配置目录的隔离环境里用全新配置目录试启动通过；该包尚未安装。
 
-下载对应版本的 `PKGBUILD` 后，可在独立目录执行 `makepkg` 生成 Arch 包，再自行决定何时安装。初次验证或与已有程序并存运行时，应使用独立 profile；本轮启动检查不代表 NAS 登录、旧桌面数据和真实模型请求已验证。
+下载对应版本的 `PKGBUILD` 后，可在独立目录执行 `makepkg` 生成 Arch 包，再自行决定何时安装。初次验证或与已有程序并存运行时，应使用独立 profile；启动检查不代表 NAS 登录、旧桌面数据和真实模型请求已验证。跨版本升级前先备份桌面数据目录 `~/.config/LobeHub`：新版本第一次启动可能改写其中的本地数据，旧版本不一定还能读取。
