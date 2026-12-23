@@ -1,4 +1,5 @@
 import { ImageGenerationManifest } from '@lobechat/builtin-tool-image-generation';
+import { MemoryManifest } from '@lobechat/builtin-tool-memory';
 import { TaskManifest } from '@lobechat/builtin-tool-task';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +10,7 @@ vi.mock('@/store/tool', () => ({
     agentConnectors: {},
     builtinSkills: [],
     builtinTools: [
+      { identifier: MemoryManifest.identifier, manifest: MemoryManifest, type: 'builtin' as const },
       {
         identifier: ImageGenerationManifest.identifier,
         manifest: ImageGenerationManifest,
@@ -57,6 +59,23 @@ vi.mock('../isCanUseFC', () => ({ isCanUseFC: () => true }));
 vi.mock('../toolAvailability', () => ({ isToolAvailableInCurrentEnv: () => true }));
 
 describe('createAgentToolsEngine two-state mode parity', () => {
+  it('only offers read APIs for manual memory by default', () => {
+    const engine = createAgentToolsEngine(
+      { model: 'gpt-4', provider: 'openai' },
+      undefined,
+      undefined,
+      {
+        runAgent: { chatConfig: { toolMode: 'chat', memory: { enabled: true } }, plugins: [] },
+        uninstalledBuiltinTools: [],
+      },
+    );
+    const manifest = engine.getEnabledPluginManifests().get(MemoryManifest.identifier);
+    expect(manifest?.api.map((api) => api.name).sort()).toEqual([
+      'queryTaxonomyOptions',
+      'searchUserMemory',
+    ]);
+  });
+
   it('invokes an opted-in on-demand builtin in custom mode without requiring a legacy pin', () => {
     const result = createAgentToolsEngine(
       { model: 'gpt-4', provider: 'openai' },

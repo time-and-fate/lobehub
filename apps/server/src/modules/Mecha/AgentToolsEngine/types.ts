@@ -2,6 +2,7 @@ import { type LobeToolManifest, type PluginEnableChecker } from '@lobechat/conte
 import {
   type BuiltinToolResolveContext,
   type LobeAgentAgencyConfig,
+  type LobeAgentChatConfig,
   type LobeBuiltinTool,
   type LobeTool,
 } from '@lobechat/types';
@@ -38,6 +39,7 @@ export interface ServerAgentToolsEngineConfig {
    * resolve `lobe-remote-device` via the activator ().
    */
   builtinTools?: readonly LobeBuiltinTool[];
+  chatConfig?: LobeAgentChatConfig;
   /** Default tool IDs that will always be added */
   defaultToolIds?: string[];
   /** Custom enable checker for plugins */
@@ -78,6 +80,7 @@ export interface ServerCreateAgentToolsEngineParams {
        * `plugins` and `alwaysOnToolIds`. Undefined / true → agent mode.
        */
       enableAgentMode?: boolean;
+      memory?: LobeAgentChatConfig['memory'];
       searchMode?: 'off' | 'on' | 'auto';
       /**
        * Overrides the `enableAgentMode` derivation. `custom` = the toolset is

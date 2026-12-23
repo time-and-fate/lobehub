@@ -77,6 +77,7 @@ export interface ToolsEngineConfig {
    * the server resolves them.
    */
   agentId?: string;
+  chatConfig?: LobeAgentChatConfig;
   /** Default tool IDs that will always be added to the end of the tools list */
   defaultToolIds?: string[];
   /**
@@ -200,6 +201,7 @@ export const createToolsEngine = (config: ToolsEngineConfig = {}): ToolsEngine =
         .map((tool) => tool.manifest as LobeToolManifest),
     },
     {
+      chatConfig: config.chatConfig,
       connectorPermissions,
       // Disabled identifiers leave the pool outright: explicit activation
       // bypasses the enable rules, so a rule-only gate would not hold.
@@ -325,6 +327,7 @@ export const createAgentToolsEngine = (
   });
 
   return createToolsEngine({
+    chatConfig,
     agentId: targetAgentId || undefined,
     topicId: options.topicId,
     defaultToolIds: resolved.defaultToolIds,

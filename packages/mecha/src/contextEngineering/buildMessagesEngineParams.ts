@@ -1,5 +1,6 @@
 import { PageAgentIdentifier } from '@lobechat/builtin-tool-page-agent';
 import type { LobeToolManifest, MessagesEngineParams } from '@lobechat/context-engine';
+import { isManualModeConfig } from '@lobechat/types';
 import { ModelProvider } from 'model-bank/modelProvider';
 
 import type { ContextSnapshot } from './types';
@@ -70,21 +71,31 @@ export const buildMessagesEngineParams = (snapshot: ContextSnapshot): MessagesEn
     tools?.disabledToolIdentifiers ??
     (enabledToolIds?.includes(PageAgentIdentifier) ? undefined : [PageAgentIdentifier]);
   const withRuntimePrompt = world?.runtimePrompt !== 'none';
+  // A custom builtin can also disable Agent sections. Only the user's manual
+  // mode opts into the smaller prompt, independent of function-call support.
+  const manual = isManualModeConfig(agent.chatConfig);
+  const options = agent.chatConfig?.manualPrompt;
 
   return {
     // --- conversation + runtime flags ---
     additionalContexts: run.additionalContexts,
     contextReplay: run.contextReplay && {
       ...run.contextReplay,
-      runtimeContext: withRuntimePrompt
-        ? {
-            ...run.contextReplay.runtimeContext,
-            conversationMode: run.enableAgentMode === false ? 'chat' : 'agent',
-            timezone: timezone ?? 'UTC',
-          }
-        : undefined,
+      runtimeContext:
+        withRuntimePrompt && !manual
+          ? {
+              ...run.contextReplay.runtimeContext,
+              conversationMode: run.enableAgentMode === false ? 'chat' : 'agent',
+              timezone: timezone ?? 'UTC',
+            }
+          : undefined,
     },
-    enableAgentMode: run.enableAgentMode,
+    enableAgentMode: manual ? false : run.enableAgentMode,
+    ...(manual && {
+      manualMode: true,
+      enableModelInfo: !!options?.modelInfo,
+      enableSentAt: !!options?.sentAt,
+    }),
     enableExpertise: withRuntimePrompt && run.enableExpertise,
     ...(!withRuntimePrompt && { enableModelInfo: false, enableSentAt: false }),
     enableMcpAppContext: run.enableMcpAppContext,
@@ -99,7 +110,7 @@ export const buildMessagesEngineParams = (snapshot: ContextSnapshot): MessagesEn
     // --- agent definition ---
     agentDocumentChanges: agent.documentChanges,
     agentDocuments: agent.documents,
-    agentIdentity: withRuntimePrompt ? agent.identity : undefined,
+    agentIdentity: withRuntimePrompt && (!manual || options?.identity) ? agent.identity : undefined,
     enableHistoryCount: agent.enableHistoryCount,
     enableStaleToolResultTrim: agent.enableStaleToolResultTrim,
     historyCount: agent.historyCount,
@@ -120,7 +131,7 @@ export const buildMessagesEngineParams = (snapshot: ContextSnapshot): MessagesEn
     selectedTools: tools?.selectedTools,
     ...(withRuntimePrompt && tools?.skillChanges && { skillChanges: tools.skillChanges }),
     ...(withRuntimePrompt && tools?.sandboxChanges && { sandboxChanges: tools.sandboxChanges }),
-    toolDiscoveryConfig: withRuntimePrompt ? tools?.toolDiscoveryConfig : undefined,
+    toolDiscoveryConfig: withRuntimePrompt && !manual ? tools?.toolDiscoveryConfig : undefined,
     toolsConfig: {
       // Custom provider IDs use the OpenAI-compatible runtime. Defer the final
       // decision until aliases, relays and the effective protocol are resolved.
@@ -164,7 +175,7 @@ export const buildMessagesEngineParams = (snapshot: ContextSnapshot): MessagesEn
         agentBuilderContext: step?.agentBuilderContext,
         agentManagementContext: step?.agentManagementContext,
         groupAgentBuilderContext: step?.groupAgentBuilderContext,
-        workspaceContext: step?.workspaceContext,
+        workspaceContext: manual ? undefined : step?.workspaceContext,
       }),
       planTodo: step?.planTodo,
     }),

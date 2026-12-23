@@ -246,6 +246,8 @@ export interface MessagesEngineParams {
    * (`metadata.sentAt`, see `SentAtInjector`; default: true)
    */
   enableSentAt?: boolean;
+  /** Self-use manual prompt policy. Custom builtins can disable Agent mode independently. */
+  manualMode?: boolean;
 
   // ========== Agent configuration ==========
   /**

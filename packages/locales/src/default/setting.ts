@@ -1,4 +1,5 @@
 import { credentialFormMessages } from './setting/credentialForm';
+import { manualModeMessages } from './setting/manualMode';
 
 export default {
   'connectorMarket.action.connect': 'Connect',
@@ -2090,8 +2091,7 @@ export default {
   'settingModel.model.title': 'Model',
   'settingModel.params.title': 'Advanced parameters',
   'settingModel.params.panel.advanced': 'Advanced settings',
-  'settingModel.params.panel.agentTitle': 'Agent advanced settings',
-  'settingModel.params.panel.chatMode': 'Mode',
+  ...manualModeMessages,
   'settingModel.params.panel.contextCompression': 'Auto-compress context',
   'settingModel.params.panel.creativity': 'Creativity',
   'settingModel.params.panel.historyLimit': 'Limit history messages',

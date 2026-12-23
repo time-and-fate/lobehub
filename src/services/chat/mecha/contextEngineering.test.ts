@@ -168,7 +168,7 @@ describe('contextEngineering', () => {
     expect(documentsMessage).toBeUndefined();
   });
 
-  it('normalizes legacy enableAgentMode=false to agent mode while preserving custom system agents', async () => {
+  it('keeps agent documents out of legacy manual mode and custom agents with agent mode disabled', async () => {
     const run = async (chatConfig: Record<string, unknown>) => {
       useAgentStore.setState({
         activeAgentId: 'agent-1',
@@ -189,7 +189,7 @@ describe('contextEngineering', () => {
       );
     };
 
-    expect(await run({ enableAgentMode: false })).toBe(true);
+    expect(await run({ enableAgentMode: false })).toBe(false);
     expect(await run({ enableAgentMode: false, toolMode: 'custom' })).toBe(false);
   });
 

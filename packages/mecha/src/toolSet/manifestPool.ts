@@ -1,8 +1,17 @@
+import { MEMORY_READ_API_NAMES, MemoryIdentifier } from '@lobechat/builtin-tool-memory';
 import { isSyncedMcpToolVisibleTo, type McpAppThreadEntry } from '@lobechat/const/mcpApp';
 import { hasMandatoryApproval, mayRequireMandatoryApproval } from '@lobechat/const/plugin';
 import type { LobeToolManifest } from '@lobechat/context-engine';
-import type { BuiltinToolResolveContext, LobeBuiltinTool } from '@lobechat/types';
-import { manifestBaseIdentifier } from '@lobechat/types';
+import type {
+  BuiltinToolResolveContext,
+  LobeAgentChatConfig,
+  LobeBuiltinTool,
+} from '@lobechat/types';
+import {
+  isManualModeConfig,
+  manifestBaseIdentifier,
+  resolveMemoryToolPermission,
+} from '@lobechat/types';
 import debug from 'debug';
 
 import { injectConnectorLinkParam, resolveConnectorLinkParam } from './connectorLinks';
@@ -212,6 +221,7 @@ export interface ManifestPoolSources {
 }
 
 export interface AssembleManifestPoolOptions {
+  chatConfig?: Pick<LobeAgentChatConfig, 'enableAgentMode' | 'toolMode' | 'memory'>;
   /**
    * Connector tool permissions keyed by connector identifier, for tools the
    * connector system manages but that execute through another path (LobeHub
@@ -299,5 +309,22 @@ export const assembleManifestPool = (
     (m) => !excluded.has(m.identifier) && !excluded.has(manifestBaseIdentifier(m)),
   );
 
+  // Narrow the final pool before both the API schemas and prompt instructions
+  // are generated. Never mutate the shared manifest or add a missing read API.
+  if (
+    isManualModeConfig(options.chatConfig) &&
+    resolveMemoryToolPermission(options.chatConfig) === 'read-only'
+  ) {
+    const reads: ReadonlySet<string> = MEMORY_READ_API_NAMES;
+    for (const [index, manifest] of manifests.entries()) {
+      if (manifest.identifier !== MemoryIdentifier) continue;
+      manifests[index] = {
+        ...manifest,
+        api: manifest.api.filter((api) => reads.has(api.name)),
+        systemRole:
+          'Memory is read-only. Search only when relevant. Use queryTaxonomyOptions to look up filters and searchUserMemory with a JSON array of queries. Never claim to save, update or delete memories.',
+      };
+    }
+  }
   return { connectorIdentifiers, excludedCount: merged.length - manifests.length, manifests };
 };

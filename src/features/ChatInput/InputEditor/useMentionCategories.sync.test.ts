@@ -12,6 +12,7 @@ import { useMentionCategories, useMentionSourceSync } from './useMentionCategori
 
 const mocks = vi.hoisted(() => ({
   canInstall: true,
+  manual: false,
   globalStore: undefined as undefined | { getState: () => unknown; setState: (s: object) => void },
   discoverState: {
     assistantListMap: {} as Record<string, unknown>,
@@ -24,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   useFetchOwnedSkillList: vi.fn(),
 }));
 
+vi.mock('@/store/agent', () => ({ useAgentStore: () => mocks.manual }));
+vi.mock('@/store/agent/selectors', () => ({ agentByIdSelectors: {} }));
 vi.mock('@/hooks/usePermission', () => ({
   usePermission: () => ({ allowed: mocks.canInstall }),
 }));
@@ -93,6 +96,7 @@ describe('mention sources', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.canInstall = true;
+    mocks.manual = false;
     mocks.globalStore?.setState({ language: 'en-US' });
     mocks.discoverState.assistantListMap = {
       [agentKey]: { items: [{ identifier: 'market-agent', title: 'Market Agent' }] },
@@ -100,6 +104,23 @@ describe('mention sources', () => {
     mocks.discoverState.skillListMap = {
       [skillKey]: { items: [{ identifier: 'market-skill', name: 'Market Skill' }] },
     };
+  });
+
+  it('skips agent and skill suggestions and their fetches in manual mode', () => {
+    mocks.manual = true;
+    const { result } = renderHook(() => useMentionCategories());
+    renderHook(() => useMentionSourceSync(true));
+    expect(result.current.market).toMatchObject({ agents: false, skills: false });
+    expect(result.current.categories.map((c) => c.id)).not.toContain('agent');
+    expect(mocks.useFetchAgentSkills).toHaveBeenCalledWith(false);
+    expect(mocks.useFetchAgentDocumentSkills).toHaveBeenCalledWith(undefined);
+    expect(mocks.useFetchOwnedSkillList).toHaveBeenCalledWith(undefined);
+    expect(mocks.discoverState.useFetchAssistantList).toHaveBeenCalledWith(expect.anything(), {
+      enabled: false,
+    });
+    expect(mocks.discoverState.useFetchSkillList).toHaveBeenCalledWith(expect.anything(), {
+      enabled: false,
+    });
   });
 
   it('reads market rows without subscribing the editor to the syncs', () => {

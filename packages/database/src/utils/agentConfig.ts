@@ -48,8 +48,8 @@ interface NewAgentModeSource {
 
 /**
  * The chat config an agent a user creates blank is stored with, on this branch
- * (self-use): manual mode, with the web browsing tool off, so nothing reaches
- * the model before the user turns it on. It is written once, at creation, so a
+ * (self-use): manual mode, with web browsing and memory off unless explicitly
+ * requested. The setting is written once, at creation, so a
  * later change of this default never moves the agents that already exist.
  *
  * The agents {@link getNewAgentPlugins} leaves alone keep what their caller
@@ -75,7 +75,8 @@ export const getNewAgentChatConfig = (
   return {
     ...agentToolModeMarkers('manual'),
     ...chatConfig,
-    // The web browsing tool waits to be turned on, like every other tool.
+    // Otherwise an empty plugin list still inherits the user's memory tool and persona.
+    memory: { ...chatConfig?.memory, enabled: chatConfig?.memory?.enabled ?? false },
     searchMode: chatConfig?.searchMode ?? 'off',
   };
 };

@@ -24,7 +24,12 @@ vi.mock('@/database/models/resourcePermission', () => ({
 }));
 vi.mock('@/envs/redis', () => ({ getRedisConfig: vi.fn(() => ({ enabled: false })) }));
 
-const MANUAL = { enableAgentMode: false, searchMode: 'off', toolMode: 'chat' };
+const MANUAL = {
+  enableAgentMode: false,
+  memory: { enabled: false },
+  searchMode: 'off',
+  toolMode: 'chat',
+};
 
 /** What `createAgent` hands the model for `config`, or for no config at all. */
 const create = async (config?: Record<string, unknown>) => {

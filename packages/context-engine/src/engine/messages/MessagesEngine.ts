@@ -11,6 +11,7 @@ import {
   AgentSenderMessageProcessor,
   cacheEconomicsForProvider,
   CompressedGroupRoleTransformProcessor,
+  ConversationLiteralGuardProcessor,
   DisabledToolCallFilter,
   GroupMessageFlattenProcessor,
   GroupOrchestrationFilterProcessor,
@@ -174,6 +175,7 @@ export class MessagesEngine {
           `${this.params.provider}:${this.params.model}:${this.params.contextReplay.actorId ?? this.params.agentGroup?.currentAgentId ?? 'default'}:${this.params.agentGroup?.currentAgentRole ?? 'agent'}`,
         this.params.variableGenerators,
         (this.params.toolsConfig?.manifests ?? []).flatMap(generateToolsFromManifest),
+        this.params.manualMode,
       );
       processors = processors.map((processor) => replay.wrap(processor));
       processors.splice(
@@ -241,6 +243,7 @@ export class MessagesEngine {
       documentReferences,
       enableModelInfo,
       enableSentAt,
+      manualMode,
     } = this.params;
 
     const isAgentBuilderEnabled = !!agentBuilderContext;
@@ -341,6 +344,7 @@ export class MessagesEngine {
     };
 
     return [
+      ...(manualMode ? [new ConversationLiteralGuardProcessor()] : []),
       // =============================================
       // Phase 0: Placeholder Residue Filtering
       // Drop failed/abandoned assistant placeholders ("..." rows) BEFORE
@@ -557,9 +561,9 @@ export class MessagesEngine {
         mcpAppsEnabled: this.params.enableMcpAppContext,
       }),
       // When each user message was sent (`metadata.sentAt`)
-      new SentAtInjector({ enabled: enableSentAt !== false }),
+      new SentAtInjector({ enabled: enableSentAt !== false, compact: manualMode }),
       // The machine each user message was sent from (`metadata.sourceDevice`)
-      new SourceDeviceInjector({ enabled: true }),
+      new SourceDeviceInjector({ enabled: !manualMode }),
       // Local-system file snapshots (replay send-time @file reads as real tool results)
       new LocalSystemToolSnapshotInjector({ enabled: true }),
       // Project context (members, linked knowledge, open tasks) for a run inside a project

@@ -25,6 +25,7 @@ export const toContextSnapshot = ({
   attachmentPreviewFileIds,
   botPlatformContext,
   capabilities,
+  chatConfig,
   connectorOwnershipNote,
   discordContext,
   documentReferences,
@@ -65,6 +66,7 @@ export const toContextSnapshot = ({
   workspaceContext,
 }: ServerMessagesEngineParams): ContextSnapshot => ({
   agent: {
+    chatConfig,
     documentChanges: agentDocumentChanges,
     documents: agentDocuments,
     enableHistoryCount,

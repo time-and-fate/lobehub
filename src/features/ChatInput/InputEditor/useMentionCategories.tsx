@@ -9,6 +9,8 @@ import { useTranslation } from 'react-i18next';
 import Avatar from '@/components/Avatar';
 import type { SidebarAgentItem } from '@/database/repositories/home';
 import { usePermission } from '@/hooks/usePermission';
+import { useAgentStore } from '@/store/agent';
+import { agentByIdSelectors } from '@/store/agent/selectors';
 import { agentOwnedSkillActions } from '@/store/agentOwnedSkill';
 import { useChatStore } from '@/store/chat';
 import { topicSelectors } from '@/store/chat/selectors';
@@ -74,11 +76,21 @@ const MARKET_SKILL_QUERY = {
 };
 
 /** Which market lists the mention menu offers in this composer. */
-const useMarketMentionScope = () => {
+const useMentionScope = () => {
+  const agentId = useAgentId();
   const isGroupChat = useChatInputStore((s) => !!s.mentionItems);
+  const manual = useAgentStore(
+    (s) => !isGroupChat && !!agentId && agentByIdSelectors.isManualModeById(agentId)(s),
+  );
   // Market entries install on send, which creates content in the active scope.
   const { allowed: canInstall } = usePermission('create_content');
-  return { agentsEnabled: canInstall && !isGroupChat, skillsEnabled: canInstall };
+  return {
+    agentId,
+    agentsEnabled: canInstall && !isGroupChat && !manual,
+    isGroupChat,
+    manual,
+    skillsEnabled: canInstall && !manual,
+  };
 };
 
 /**
@@ -96,7 +108,7 @@ const useMarketMentionScope = () => {
  * the menu once the rows have arrived.
  */
 export const useMentionSourceSync = (enabled: boolean) => {
-  const { agentsEnabled, skillsEnabled } = useMarketMentionScope();
+  const { agentId, agentsEnabled, isGroupChat, manual, skillsEnabled } = useMentionScope();
   // The market lists are keyed by UI language, read when the sync runs. The
   // editor re-renders on a language switch through `useTranslation`; this
   // leaf must subscribe itself or keep syncing the old language's lists.
@@ -106,14 +118,12 @@ export const useMentionSourceSync = (enabled: boolean) => {
   // without it here, a Market skill installed from this menu (or anywhere
   // else) would keep being offered as not installed after a reload.
   const useFetchAgentSkills = useToolStore((s) => s.useFetchAgentSkills);
-  useFetchAgentSkills(enabled);
+  useFetchAgentSkills(enabled && !manual);
 
   // The agent's own skills (registry skills and legacy document bundles), the
   // same per-agent replicas the `/` menu and the sidebar's skills tab read.
   // Group chats mention members instead, so they fetch neither list.
-  const agentId = useAgentId();
-  const isGroupChat = useChatInputStore((s) => !!s.mentionItems);
-  const ownSkillsAgentId = enabled && !isGroupChat ? agentId : undefined;
+  const ownSkillsAgentId = enabled && !isGroupChat && !manual ? agentId : undefined;
   useToolStore((s) => s.useFetchAgentDocumentSkills)(ownSkillsAgentId);
   agentOwnedSkillActions.useFetchSkillList(ownSkillsAgentId);
 
@@ -132,7 +142,13 @@ MentionSourceSync.displayName = 'MentionSourceSync';
 
 export const useMentionCategories = (): MentionSource => {
   const { t } = useTranslation('chat');
-  const currentAgentId = useAgentId();
+  const {
+    agentId: currentAgentId,
+    agentsEnabled: marketAgentsEnabled,
+    isGroupChat,
+    manual,
+    skillsEnabled: canInstall,
+  } = useMentionScope();
   const pinnedAgents = useHomeStore(homeAgentListSelectors.pinnedAgents, isEqual);
   const workspaceGroups = useHomeStore(homeAgentListSelectors.agentGroups, isEqual);
   const workspaceUngrouped = useHomeStore(homeAgentListSelectors.ungroupedAgents, isEqual);
@@ -149,14 +165,11 @@ export const useMentionCategories = (): MentionSource => {
   const activeTopicId = useChatStore((s) => s.activeTopicId);
 
   const externalMentionItems = useChatInputStore((s) => s.mentionItems);
-  const isGroupChat = !!externalMentionItems;
-
-  const enabledSkills = useInstalledSkillsAndTools();
+  const enabledSkills = useInstalledSkillsAndTools(manual);
   // Group chats mention members, not this agent's own skills.
-  const agentSkills = useAgentSkillChoices(isGroupChat ? undefined : currentAgentId);
+  const agentSkills = useAgentSkillChoices(isGroupChat || manual ? undefined : currentAgentId);
 
   // `MentionSourceSync` keeps these lists synced; read only the stored rows.
-  const { agentsEnabled: marketAgentsEnabled, skillsEnabled: canInstall } = useMarketMentionScope();
   const marketAgentKey = marketAgentsEnabled
     ? assistantListQueryKey(normalizeAssistantListParams(MARKET_AGENT_QUERY))
     : undefined;
@@ -219,7 +232,7 @@ export const useMentionCategories = (): MentionSource => {
     // --- Agents (non-group only). Split private vs workspace so the picker
     // mirrors the sidebar's bucketing instead of mixing other members'
     // workspace agents with the caller's own private ones. ---
-    if (!isGroupChat) {
+    if (!isGroupChat && !manual) {
       // Compute the caller-owned private id set from the raw home-store
       // selectors BEFORE dedupe: dedupeAgents drops `currentAgentId` from the
       // candidate lists (so the picker never suggests self-mention), but the
@@ -493,6 +506,7 @@ export const useMentionCategories = (): MentionSource => {
     topics,
     activeTopicId,
     isGroupChat,
+    manual,
     externalMentionItems,
     enabledSkills,
     agentSkills,

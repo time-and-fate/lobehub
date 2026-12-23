@@ -242,6 +242,7 @@ class ChatService {
     // Apply context engineering with preprocessing configuration
     // Note: agentConfig.systemRole is already resolved by resolveAgentConfig for builtin agents
     const contextResult = await contextEngineeringDetailed({
+      chatConfig,
       contextReplay,
       agentId: targetAgentId,
       // `agentConfig.plugins` is the raw (pre-filter) field — `plugins` below

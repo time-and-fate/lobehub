@@ -69,7 +69,7 @@ export const createServerToolsEngine = (
         (plugin) => plugin.manifest as LobeToolManifest | undefined,
       ),
     },
-    { excludedIdentifiers: excludeIdentifiers, manifestContext },
+    { chatConfig: config.chatConfig, excludedIdentifiers: excludeIdentifiers, manifestContext },
   );
 
   log(
@@ -195,6 +195,7 @@ export const createServerAgentToolsEngine = (
   );
 
   return createServerToolsEngine(context, {
+    chatConfig: agentConfig.chatConfig,
     additionalManifests,
     // Physically drop device-tool manifests the walls deny: explicit
     // activation could otherwise resolve them past the rule gates.

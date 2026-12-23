@@ -29,6 +29,7 @@ import type {
   AgentAccountContext,
   ContextReplayInput,
   ExpertiseContextSnapshot,
+  LobeAgentChatConfig,
   RuntimeAdditionalContextFragment,
   RuntimeInitialContext,
   RuntimeSelectedSkill,
@@ -46,6 +47,7 @@ export type ContextVariables = Record<string, string | (() => string)>;
  * host (`resolveAgentConfig`) and frozen.
  */
 export interface ContextAgentSnapshot {
+  chatConfig?: Pick<LobeAgentChatConfig, 'enableAgentMode' | 'toolMode' | 'manualPrompt'>;
   /** Change notes for the documents index, keyed by the user message each belongs to. */
   documentChanges?: AgentDocumentChangesByMessage;
   /** Agent documents the agent may consult. */

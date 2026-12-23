@@ -287,6 +287,15 @@ describe('discoverTools in manual mode', () => {
     expect(toolSetOf(result).enabled).not.toContain('lobe-local-system');
   });
 
+  it('limits the tool schemas and instructions to the read APIs for inherited memory', async () => {
+    const { tools, toolManifestMap } = await run({ input: { globalMemoryEnabled: true } });
+    expect(tools?.map((tool) => tool.function.name).sort()).toEqual([
+      'lobe-user-memory____queryTaxonomyOptions',
+      'lobe-user-memory____searchUserMemory',
+    ]);
+    expect(toolManifestMap['lobe-user-memory'].systemRole).toContain('read-only');
+  });
+
   it('adds a capability tool only once its gate is open', async () => {
     const closed = toolSetOf(await run({ agentConfig: { plugins: ['github'] } }));
     expect(closed.enabled).toEqual(['github', 'github-abcd1234']);

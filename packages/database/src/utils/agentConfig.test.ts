@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { getNewAgentChatConfig, getNewAgentPlugins } from './agentConfig';
 
-const MANUAL = { enableAgentMode: false, searchMode: 'off', toolMode: 'chat' };
+const MANUAL = {
+  enableAgentMode: false,
+  memory: { enabled: false },
+  searchMode: 'off',
+  toolMode: 'chat',
+};
 
 describe('getNewAgentChatConfig', () => {
   it('stores manual mode, with the web browsing tool off, for an agent created blank', () => {
@@ -17,6 +22,16 @@ describe('getNewAgentChatConfig', () => {
       ...MANUAL,
       historyCount: 4,
       searchMode: 'auto',
+    });
+  });
+
+  it('keeps explicit memory choices and defaults only the missing toggle', () => {
+    expect(getNewAgentChatConfig({ chatConfig: { memory: { enabled: true } } })?.memory).toEqual({
+      enabled: true,
+    });
+    expect(getNewAgentChatConfig({ chatConfig: { memory: { effort: 'low' } } })?.memory).toEqual({
+      effort: 'low',
+      enabled: false,
     });
   });
 

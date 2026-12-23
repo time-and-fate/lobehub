@@ -1,3 +1,4 @@
+import { chatModeAllowedToolIds } from '@lobechat/builtin-tools';
 import isEqual from 'fast-deep-equal';
 import { useMemo } from 'react';
 
@@ -135,8 +136,19 @@ export const getInstalledSkillIdentifiers = (): Set<string> =>
   );
 
 /** Collects all installed skills and tools, returning them as ActionTagData[]. */
-export const useInstalledSkillsAndTools = (): ActionTagData[] => {
+export const useInstalledSkillsAndTools = (manual = false): ActionTagData[] => {
   const sources = useToolStore(selectInstalledSources, isEqual);
 
-  return useMemo(() => buildInstalledSkillsAndTools(sources), [sources]);
+  return useMemo(() => {
+    if (!manual) return buildInstalledSkillsAndTools(sources);
+    // Only the @ picker opts into this filter. Slash skills still insert their prompt.
+    return buildInstalledSkillsAndTools({
+      ...sources,
+      composioServers: [],
+      installedPlugins: sources.installedPlugins.filter(
+        (plugin) =>
+          plugin.runtimeType === 'mcp' || chatModeAllowedToolIds.includes(plugin.identifier),
+      ),
+    }).filter((item) => item.category === 'tool');
+  }, [manual, sources]);
 };

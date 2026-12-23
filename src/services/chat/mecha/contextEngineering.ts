@@ -17,6 +17,8 @@ import { historySummaryPrompt } from '@lobechat/prompts';
 import {
   agentIdentityLabel,
   type ContextReplayInput,
+  isManualModeConfig,
+  type LobeAgentChatConfig,
   manifestBaseIdentifier,
   type OpenAIChatMessage,
   type RuntimeAdditionalContextFragment,
@@ -80,6 +82,7 @@ interface ContextEngineeringContext {
    * `plugins` (pinned) is left out of the client skill pool.
    */
   autoSkillIds?: string[];
+  chatConfig?: LobeAgentChatConfig;
   contextReplay?: ContextReplayInput;
   /**
    * Identifiers the agent has explicitly disabled (`agents.plugins` tri-state).
@@ -142,6 +145,7 @@ interface ContextEngineeringContext {
 
 // REVIEW: Maybe we can constrain identity, preference, exp to reorder or trim the context instead of passing everything in
 export const contextEngineeringDetailed = async ({
+  chatConfig,
   contextReplay,
   additionalContexts,
   attachmentPreviewFileIds,
@@ -220,10 +224,6 @@ export const contextEngineeringDetailed = async ({
 
   // Agent store state: chat mode, knowledge and identity of the responding agent.
   const agentStoreState = getAgentStoreState();
-  const storedChatConfig = agentChatConfigSelectors.currentChatConfig(agentStoreState);
-  const effectiveEnableAgentMode =
-    enableAgentMode ??
-    (storedChatConfig.toolMode === 'custom' ? storedChatConfig.enableAgentMode : true);
 
   // Get enabled agent files with content and knowledge bases from agent store
   const agentFiles = agentSelectors.currentAgentFiles(agentStoreState);
@@ -304,7 +304,14 @@ export const contextEngineeringDetailed = async ({
   // The responding agent's chat config — the transient target's own row when
   // there is one, otherwise the current agent's.
   const respondingChatConfig =
-    agentConfig?.chatConfig ?? agentChatConfigSelectors.currentChatConfig(agentStoreState);
+    chatConfig ??
+    agentConfig?.chatConfig ??
+    agentChatConfigSelectors.currentChatConfig(agentStoreState);
+  const effectiveEnableAgentMode =
+    enableAgentMode ??
+    (respondingChatConfig.toolMode === 'custom'
+      ? respondingChatConfig.enableAgentMode
+      : !isManualModeConfig(respondingChatConfig));
   const facts = await gatherContextFacts(
     {
       agent: {
@@ -355,7 +362,7 @@ export const contextEngineeringDetailed = async ({
         // which the lobehub skill teaches.
         mentionsTopic(messages) ? [LobeHubIdentifier] : undefined,
         autoSkillIds,
-        !shareVisitor && enableAgentMode !== false
+        !shareVisitor && effectiveEnableAgentMode !== false
           ? installedImplicitBuiltinSkillIds(
               getToolStoreState(),
               agentItem?.createdAt,
@@ -375,6 +382,7 @@ export const contextEngineeringDetailed = async ({
   // parameters is shared with the server through `@lobechat/mecha`.
   const snapshot: ContextSnapshot = {
     agent: {
+      chatConfig: respondingChatConfig,
       documents: facts.agentDocuments,
       enableHistoryCount,
       // Pass the raw value through (explicit false preserved); the engine

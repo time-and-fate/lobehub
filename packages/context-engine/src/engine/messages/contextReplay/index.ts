@@ -47,6 +47,20 @@ const sessionProviders = new Set([
   'ExpertiseContextInjector',
   'DiscordContextProvider',
 ]);
+// These may have been recorded before the user switched to manual mode.
+// Filter by the producer, never by inspecting or rewriting a user's message.
+const automaticContext = new Set([
+  'runtime_configuration',
+  'WorkspaceContextInjector',
+  'ToolDiscoveryProvider',
+  'SkillContextProvider',
+  'AgentAccountContextInjector',
+  'AgentManagementContextInjector',
+  'AgentDocumentContextInjector',
+  'AgentDocumentMessageInjector',
+  'AgentDocumentChangesInjector',
+  'SkillChangesInjector',
+]);
 const messageProviders = new Set([
   'SelectedSkillInjector',
   'SelectedToolInjector',
@@ -69,6 +83,7 @@ const systemProviders = new Set([
   'AgentDocumentSystemReplaceInjector',
 ]);
 const structuralProcessors = new Set([
+  'ConversationLiteralGuardProcessor',
   'PlaceholderMessageFilterProcessor',
   'HistoryTruncateProcessor',
   'ContextSelectionsInjector',
@@ -163,6 +178,7 @@ export class ContextReplayCoordinator {
     private sessionKey: string,
     private variables: Record<string, () => string> = {},
     private tools: UniformTool[] = [],
+    private manualMode = false,
   ) {
     if (input.runtimeContext)
       this.candidates.set('runtime_configuration', {
@@ -186,7 +202,11 @@ export class ContextReplayCoordinator {
     return {
       name: processor.name,
       process: async (context) => {
-        if (this.input.committedSnapshot) return context;
+        if (
+          this.input.committedSnapshot ||
+          (this.manualMode && automaticContext.has(processor.name))
+        )
+          return context;
         // Wire-only histories may omit IDs. Give the provider temporary identities so
         // cloned anonymous messages cannot all match the last undefined map key.
         // They stay local to capture; the original history is returned unchanged.
@@ -266,13 +286,6 @@ export class ContextReplayCoordinator {
           : undefined;
       const system = baseline ?? currentSystem;
       const withheld = new Set(this.input.withheldSourceIds ?? []);
-      const visibleChanges = (snapshot: ContextReplaySnapshot) =>
-        snapshot.changes.filter(
-          (change) => !change.sourceIds.some((source) => withheld.has(source)),
-        );
-      const latest = new Map<string, ContextReplaySegment>();
-      for (const entry of history)
-        for (const change of visibleChanges(entry.snapshot)) latest.set(change.key, change);
       const candidates = await Promise.all(
         [...this.candidates.values()].map(async (candidate) => {
           const resolved = await new PlaceholderVariablesProcessor({
@@ -281,6 +294,15 @@ export class ContextReplayCoordinator {
           return { ...candidate, messages: resolved.messages as ContextReplaySegment['messages'] };
         }),
       );
+      const visibleChanges = (snapshot: ContextReplaySnapshot) =>
+        snapshot.changes.filter(
+          (change) =>
+            !(this.manualMode && automaticContext.has(change.key)) &&
+            !change.sourceIds.some((source) => withheld.has(source)),
+        );
+      const latest = new Map<string, ContextReplaySegment>();
+      for (const entry of history)
+        for (const change of visibleChanges(entry.snapshot)) latest.set(change.key, change);
       const changes = own
         ? visibleChanges(own)
         : candidates.filter(
@@ -313,8 +335,21 @@ export class ContextReplayCoordinator {
         ...(!baseline && { system }),
         version: 1,
       };
+      // Switching memory to read-only keeps the tool id. Keep the last prompt at
+      // its original position only if this turn hasn't replaced or cleared it.
+      const currentToolPrompt =
+        canonicalChanges.find((c) => c.key === 'ToolSystemRoleProvider') ??
+        latest.get('ToolSystemRoleProvider');
       const events = new Map(
-        history.map((entry) => [entry.messageId, visibleChanges(entry.snapshot)]),
+        history.map((entry) => [
+          entry.messageId,
+          visibleChanges(entry.snapshot).filter(
+            (change) =>
+              !this.manualMode ||
+              change.key !== 'ToolSystemRoleProvider' ||
+              change === currentToolPrompt,
+          ),
+        ]),
       );
       const messages: Message[] = system.map((message) => ({ ...message }));
       for (const message of context.messages) {
@@ -332,6 +367,10 @@ export class ContextReplayCoordinator {
   };
 
   private render(change: ContextReplaySegment): Message[] {
+    // A removal is stored for deterministic retries, but no stale instructions
+    // remain in a manual conversation to warrant a "cleared" notice.
+    if (this.manualMode && change.key === 'ToolSystemRoleProvider' && !change.messages.length)
+      return [];
     if (!change.messages.length)
       return [
         {

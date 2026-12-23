@@ -110,6 +110,12 @@ export interface LobeAgentChatConfig extends AgentMemoryChatConfig, AgentSelfIte
    */
   imageResolution2?: '512' | '1K' | '2K' | '4K';
   inputTemplate?: string;
+  /** Optional context for manual mode. All three fields default to off. */
+  manualPrompt?: {
+    identity?: boolean;
+    modelInfo?: boolean;
+    sentAt?: boolean;
+  };
 
   /**
    * Whether to preserve and pass historical thinking content to the model
@@ -241,6 +247,13 @@ export const AgentChatConfigSchema = z
     enableReasoningEffort: z.boolean().optional(),
     enableStreaming: z.boolean().optional(),
     enableStaleToolResultTrim: z.boolean().optional(),
+    manualPrompt: z
+      .object({
+        identity: z.boolean().optional(),
+        modelInfo: z.boolean().optional(),
+        sentAt: z.boolean().optional(),
+      })
+      .optional(),
     historyCount: z.number().optional(),
     imageAspectRatio: z.string().optional(),
     imageAspectRatio2: z.string().optional(),

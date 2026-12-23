@@ -5,6 +5,7 @@ import { BaseEveryUserContentProvider } from '../base/BaseEveryUserContentProvid
 import type { Message, ProcessorOptions } from '../types';
 
 export interface SentAtInjectorConfig {
+  compact?: boolean;
   enabled?: boolean;
 }
 
@@ -30,12 +31,14 @@ export class SentAtInjector extends BaseEveryUserContentProvider {
 
   protected buildContentForMessage(
     message: Message,
-  ): { content: string; contextType: string } | null {
+  ): { content: string; contextType: string; userContentPrefix?: string } | null {
     if (!this.config.enabled) return null;
 
     const content = formatSentAtTag(message.metadata?.sentAt as SentAtMetadata | undefined);
     if (!content) return null;
 
+    if (this.config.compact)
+      return { content: '', contextType: 'user_sent_at', userContentPrefix: content };
     return { content, contextType: 'user_sent_at' };
   }
 }

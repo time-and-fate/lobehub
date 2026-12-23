@@ -361,6 +361,9 @@ const Controls = ({ variant = 'popover' }: ControlsProps) => {
 
   useEffect(() => {
     form.setValues(config);
+    // setValues merges fields. Replace these optional flags as a unit so an
+    // agent without preferences never inherits them from the previous panel.
+    form.setValue('chatConfig.manualPrompt', config.chatConfig?.manualPrompt);
     refreshFormValues((value) => value + 1);
   }, [config, form]);
 
@@ -529,6 +532,28 @@ const Controls = ({ variant = 'popover' }: ControlsProps) => {
                 }
               />
             )}
+            {mode.canSwitch &&
+              mode.isManualMode &&
+              (['identity', 'modelInfo', 'sentAt'] as const).map((key) => {
+                const path = `chatConfig.manualPrompt.${key}`;
+                const title = t(`settingModel.params.panel.manualPrompt.${key}.title`);
+                return (
+                  <ControlRow
+                    key={key}
+                    title={title}
+                    tooltip={t(`settingModel.params.panel.manualPrompt.${key}.desc`)}
+                    action={
+                      <Switch
+                        aria-label={title}
+                        checked={Boolean(form.getValue(path))}
+                        disabled={!canCreate || mode.disabled}
+                        size={'small'}
+                        onChange={(checked) => handleFieldChange(path, checked)}
+                      />
+                    }
+                  />
+                );
+              })}
             <ControlRow
               tag="compression"
               title={t('settingModel.params.panel.contextCompression')}

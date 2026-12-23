@@ -29,6 +29,7 @@ import type {
   AgentAccountContext,
   ContextReplayInput,
   ExpertiseContextSnapshot,
+  LobeAgentChatConfig,
   RuntimeAdditionalContextFragment,
   RuntimeInitialContext,
   UIChatMessage,
@@ -145,6 +146,7 @@ export interface ServerMessagesEngineParams {
    * true → agent mode.
    */
   enableAgentMode?: boolean;
+  chatConfig?: Pick<LobeAgentChatConfig, 'enableAgentMode' | 'toolMode' | 'manualPrompt'>;
 
   /** Whether to enable history message count limit */
   enableHistoryCount?: boolean;
