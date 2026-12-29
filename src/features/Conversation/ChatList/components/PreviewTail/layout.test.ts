@@ -129,7 +129,7 @@ describe('resolvePreviewProcess', () => {
       preview({ blocks: [toolBlock, answerBlock] as TopicPreview['blocks'], timeline }),
     );
 
-    expect(process).toEqual({ durationMs: 12_000, stepCount: 2 });
+    expect(process).toEqual({ durationMs: 12_000, stepCount: 2, toolCount: 1 });
   });
 
   it('has no process header for a plain reply', () => {

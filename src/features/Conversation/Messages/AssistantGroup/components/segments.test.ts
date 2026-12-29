@@ -4,7 +4,7 @@ import { LOADING_FLAT } from '@/const/message';
 
 import { isMcpAppTool, registerViewTool } from '../toolRenderRules';
 import {
-  countAssistantLlmCalls,
+  countTurnActivity,
   hasRenderableFinalAnswer,
   liftViewSegments,
   resolveWorkflowExpandLevel,
@@ -23,17 +23,17 @@ const w = (id: string, toolCount = 0) => ({
   kind: 'workflow' as const,
 });
 
-describe('countAssistantLlmCalls', () => {
-  it('counts assistant blocks without counting tool calls', () => {
+describe('countTurnActivity', () => {
+  it('counts model responses separately from tool calls, including reused call ids', () => {
     const segments = [w('b1', 2), a('b2'), w('b3', 1)];
 
-    expect(countAssistantLlmCalls(segments)).toBe(3);
+    expect(countTurnActivity(segments)).toEqual({ stepCount: 3, toolCount: 3 });
   });
 
   it('does not double-count a mixed block split into answer and workflow segments', () => {
     const segments = [a('mixed-block'), w('mixed-block', 2), w('next-block', 1)];
 
-    expect(countAssistantLlmCalls(segments)).toBe(2);
+    expect(countTurnActivity(segments)).toEqual({ stepCount: 2, toolCount: 3 });
   });
 });
 

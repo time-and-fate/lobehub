@@ -315,3 +315,45 @@ describe('buildChainViews steered continuations', () => {
     }
   });
 });
+
+describe('response headings', () => {
+  const batch = (id: string, n: number): AssistantContentBlock => ({
+    content: '',
+    id,
+    reasoning: { content: 'thinking ' + id },
+    tools: Array.from({ length: n }, (_, i) => ({
+      apiName: 'search',
+      arguments: '{}',
+      id: 'call-' + i,
+      identifier: 'search',
+      type: 'mcp' as const,
+    })),
+  });
+  const render = (blocks: AssistantContentBlock[], isGenerating = false) =>
+    buildChainView(
+      { blocks, id: 'group' },
+      { hasActiveOperation: isGenerating, isGenerating },
+    ).segments.flatMap((s) => (s.kind === 'answer' ? [s.block] : s.blocks));
+  it.each([true, false])('keeps each response with its own reasoning, generating=%s', (live) => {
+    const final = { ...batch('final', 0), content: 'answer' };
+    const rows = render([batch('a', 3), batch('b', 2), final], live);
+    expect(
+      rows.filter((row) => row.response).map((row) => [row.response, row.reasoning?.content]),
+    ).toEqual([
+      [{ number: 1, toolCount: 3 }, 'thinking a'],
+      [{ number: 2, toolCount: 2 }, 'thinking b'],
+      [{ number: 3, toolCount: 0 }, 'thinking final'],
+    ]);
+  });
+  it('counts one five-tool response once even when its prose is rendered separately', () => {
+    const rows = render([
+      { ...batch('mixed', 5), content: 'Here are the sources. I will look them up.' },
+      { ...blk('answer'), content: 'Done' },
+    ]);
+    expect(rows.filter((row) => row.id === 'mixed')).toHaveLength(2);
+    expect(rows.map((row) => row.response).filter(Boolean)).toEqual([{ number: 1, toolCount: 5 }]);
+  });
+  it('leaves a turn without tools alone', () => {
+    expect(render([batch('a', 0)]).some((row) => row.response)).toBe(false);
+  });
+});

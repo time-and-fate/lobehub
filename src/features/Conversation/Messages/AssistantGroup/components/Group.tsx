@@ -27,7 +27,7 @@ import {
 } from './renderChainSegment';
 import type { GroupRenderSegment } from './segments';
 import {
-  countAssistantLlmCalls,
+  countTurnActivity,
   hasRenderableFinalAnswer,
   shouldFoldProcess,
   splitProcessForFold,
@@ -247,7 +247,7 @@ const Group = memo<GroupChildrenProps>(
         <ProcessFold
           durationText={durationMs >= 1000 ? formatReasoningDuration(durationMs) : undefined}
           key={view.id}
-          stepCount={countAssistantLlmCalls(view.segments)}
+          {...countTurnActivity(view.segments)}
         >
           <Flexbox gap={8}>
             {renderChain(view, segments, 'folded', { ...renderOptions, bareWorkflow })}

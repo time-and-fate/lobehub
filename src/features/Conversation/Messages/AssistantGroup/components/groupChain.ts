@@ -209,18 +209,37 @@ const toRenderableBlock = (
 };
 
 /**
- * A step a finished background task woke is preceded by a notice naming that
- * task. One step can render as several projections (answer + workflow, or one
- * per tool run), so only the first one in render order carries the notice.
+ * One response may be split between prose and tool runs. Attach its heading
+ * and any task completion notice once, before windowing the list of steps.
  */
-const markTaskCompletionNotices = (segments: GroupRenderSegment[]): GroupRenderSegment[] => {
-  const noticed = new Set<string>();
+const markResponseStarts = (
+  segments: GroupRenderSegment[],
+  sources: AssistantContentBlock[],
+): GroupRenderSegment[] => {
+  const hasTools = sources.some((block) => block.tools?.length);
+  const responses = new Map(
+    sources.map((block, index) => [
+      block.id,
+      { number: index + 1, toolCount: block.tools?.length ?? 0 },
+    ]),
+  );
   const mark = (block: RenderableAssistantContentBlock): RenderableAssistantContentBlock => {
-    const signal = block.metadata?.signal as MessageSignal | undefined;
-    if (signal?.type !== 'task-completion' || noticed.has(block.id)) return block;
+    const response = responses.get(block.id);
+    if (!response) return block;
+    responses.delete(block.id);
 
-    noticed.add(block.id);
-    return { ...block, showTaskCompletionNotice: true };
+    const signal = block.metadata?.signal as MessageSignal | undefined;
+    const showTaskCompletionNotice = signal?.type === 'task-completion';
+    // Keep a plain final answer free of process chrome. A reasoning-only
+    // projection of that answer belongs to its own numbered response.
+    const heading = hasTools && (response.toolCount > 0 || block.reasoning);
+    if (!heading && !showTaskCompletionNotice) return block;
+
+    return {
+      ...block,
+      ...(heading && { response }),
+      ...(showTaskCompletionNotice && { showTaskCompletionNotice }),
+    };
   };
 
   return segments.map((segment) =>
@@ -232,9 +251,10 @@ const markTaskCompletionNotices = (segments: GroupRenderSegment[]): GroupRenderS
 
 const toRenderSegments = (
   segments: AssistantGroupSegment[],
+  sources: AssistantContentBlock[],
   isBreakout: (tool: ChatToolPayloadWithResult) => boolean,
 ): GroupRenderSegment[] =>
-  markTaskCompletionNotices(
+  markResponseStarts(
     segments.map((segment) =>
       segment.kind === 'answer'
         ? {
@@ -250,6 +270,7 @@ const toRenderSegments = (
             blocks: segment.blocks.map((block) => toRenderableBlock(block, isBreakout)),
           },
     ),
+    sources,
   );
 
 export const withMarkdownStreamingState = (
@@ -349,7 +370,7 @@ export const buildChainView = (
       ? areWorkflowToolsComplete(chain.blocks.flatMap((block) => block.tools ?? []))
       : undefined,
   });
-  const segments = toRenderSegments(partitioned.segments, isBreakout);
+  const segments = toRenderSegments(partitioned.segments, chain.blocks, isBreakout);
 
   // When the turn ends on an inline single-tool segment whose tool already
   // settled but the run is still generating (waiting on the next step), the

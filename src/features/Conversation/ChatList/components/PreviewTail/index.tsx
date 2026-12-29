@@ -78,6 +78,7 @@ const PreviewAnswer = memo<{ preview: TopicPreview }>(({ preview }) => {
           {process && (
             <ProcessFold
               stepCount={process.stepCount}
+              toolCount={process.toolCount}
               durationText={
                 process.durationMs >= 1000 ? formatReasoningDuration(process.durationMs) : undefined
               }

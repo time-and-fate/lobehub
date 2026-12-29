@@ -170,7 +170,7 @@ const WorkflowCollapse = memo<WorkflowCollapseProps>(
   }) => {
     const { t } = useTranslation('chat');
     const { compact, density } = useDensity();
-    const toolCallsUnit = t('task.metrics.toolCallsShort');
+    const responseCount = useMemo(() => new Set(blocks.map((block) => block.id)).size, [blocks]);
     const allTools = useMemo(() => collectTools(blocks), [blocks]);
     const toolsPhaseComplete = areWorkflowToolsComplete(allTools);
     const pendingInterventionPresent = useMemo(() => hasPendingIntervention(allTools), [allTools]);
@@ -198,7 +198,11 @@ const WorkflowCollapse = memo<WorkflowCollapseProps>(
     const workingStartTime = segmentStartTime ?? opStartTime;
 
     const allComplete = toolsPhaseComplete && (workflowChromeComplete || !isGenerating);
-    const summaryText = useMemo(() => getWorkflowSummaryText(blocks), [blocks]);
+    const summaryText = allTools.length
+      ? t('turnProcess.responses', { count: responseCount }) +
+        ' · ' +
+        t('turnProcess.tools', { count: allTools.length })
+      : getWorkflowSummaryText(blocks);
     const completionStatus = useMemo(() => getWorkflowCompletionStatus(allTools), [allTools]);
 
     /** How long this fold actually occupied: last step (or tool result) minus
@@ -300,8 +304,7 @@ const WorkflowCollapse = memo<WorkflowCollapseProps>(
       defaultValue: 'Awaiting your confirmation',
     });
     const workingLabel = t('workflow.working', { defaultValue: 'Working...' });
-    const expandedWorkingLabel =
-      allTools.length > 0 ? `${allTools.length} ${toolCallsUnit}` : workingLabel;
+    const expandedWorkingLabel = allTools.length > 0 ? summaryText : workingLabel;
     const streamingHeadlineRaw = useMemo(() => {
       if (pendingInterventionPresent) return pendingInterventionLabel;
       if (showExpandedWorkingLabel) return expandedWorkingLabel;

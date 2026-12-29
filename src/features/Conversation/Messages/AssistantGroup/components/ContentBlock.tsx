@@ -1,6 +1,9 @@
-import { Flexbox } from '@lobehub/ui';
+import { Flexbox, Text } from '@lobehub/ui';
+import { cssVar } from '@lobehub/ui/stylex/cssVar.stylex';
+import * as stylex from '@stylexjs/stylex';
 import isEqual from 'fast-deep-equal';
 import { memo, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import AssistantMessageNotice from '@/business/client/components/AssistantMessageNotice';
 import SafeBoundary from '@/components/ErrorBoundary';
@@ -18,6 +21,29 @@ import MessageContent from './MessageContent';
 import TaskCompletionNotice from './TaskCompletionNotice';
 import type { RenderableAssistantContentBlock } from './types';
 
+const styles = stylex.create({
+  rule: {
+    backgroundColor: cssVar.colorBorderSecondary,
+    flexGrow: 1,
+    height: 1,
+  },
+});
+
+const ResponseHeading = memo<NonNullable<RenderableAssistantContentBlock['response']>>(
+  ({ number, toolCount }) => {
+    const { t } = useTranslation('chat');
+    const title = t('turnProcess.response', { number });
+    return (
+      <Flexbox horizontal align="center" gap={8} paddingBlock={4}>
+        <Text style={{ fontSize: 13, fontWeight: 500 }} type="secondary">
+          {toolCount ? title + ' · ' + t('turnProcess.tools', { count: toolCount }) : title}
+        </Text>
+        <span {...stylex.props(styles.rule)} />
+      </Flexbox>
+    );
+  },
+);
+
 interface ContentBlockProps extends RenderableAssistantContentBlock {
   assistantId: string;
   disableEditing?: boolean;
@@ -30,6 +56,7 @@ const ContentBlock = memo<ContentBlockProps>(
     content,
     imageList,
     reasoning,
+    response,
     error,
     domId,
     contentOverride,
@@ -138,6 +165,7 @@ const ContentBlock = memo<ContentBlockProps>(
     return (
       <Flexbox gap={gap} id={domId ?? id}>
         {taskCompletionNotice}
+        {response && <ResponseHeading {...response} />}
 
         {showReasoning && (
           <SafeBoundary>

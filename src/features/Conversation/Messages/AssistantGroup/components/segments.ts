@@ -9,21 +9,18 @@ import type { WorkflowExpandLevel, WorkflowExpandLevelDefault } from './Workflow
 
 export type GroupRenderSegment = AssistantGroupSegment<RenderableAssistantContentBlock>;
 
-export const countAssistantLlmCalls = (segments: GroupRenderSegment[]): number => {
-  const assistantBlockIds = new Set<string>();
-
+/** Projections share the response id but each carries its own slice of tools.
+ * Tool call ids can repeat across responses, so count declarations, not ids. */
+export const countTurnActivity = (segments: GroupRenderSegment[]) => {
+  const ids = new Set<string>();
+  let toolCount = 0;
   for (const segment of segments) {
-    if (segment.kind === 'answer') {
-      assistantBlockIds.add(segment.block.id);
-      continue;
-    }
-
-    for (const block of segment.blocks) {
-      assistantBlockIds.add(block.id);
+    for (const block of segment.kind === 'answer' ? [segment.block] : segment.blocks) {
+      ids.add(block.id);
+      toolCount += block.tools?.length ?? 0;
     }
   }
-
-  return assistantBlockIds.size;
+  return { stepCount: ids.size, toolCount };
 };
 
 export const hasRenderableFinalAnswer = (segments: GroupRenderSegment[]): boolean =>
@@ -130,6 +127,7 @@ export const liftViewSegments = (
             {
               ...block,
               reasoning: undefined,
+              response: undefined,
               renderKey: `${block.renderKey ?? block.id}.lead`,
               tools: undefined,
             },

@@ -9,7 +9,7 @@ import {
   getChainDurationsMs,
 } from '../../../Messages/AssistantGroup/components/groupChain';
 import {
-  countAssistantLlmCalls,
+  countTurnActivity,
   hasRenderableFinalAnswer,
   shouldFoldProcess,
 } from '../../../Messages/AssistantGroup/components/segments';
@@ -86,7 +86,7 @@ export const resolvePreviewProcess = ({ blocks, kind, message, timeline }: Topic
 
   return {
     durationMs: getChainDurationsMs(timeline, [chain])[0] ?? 0,
-    stepCount: countAssistantLlmCalls(view.segments),
+    ...countTurnActivity(view.segments),
   };
 };
 

@@ -13,7 +13,7 @@ const styles = stylex.create({
   title: {
     minWidth: '0',
     color: { 'default': cssVar.colorTextTertiary, ':hover': cssVar.colorText },
-    whiteSpace: 'nowrap',
+    whiteSpace: 'normal',
     transition: `color 150ms ${cssVar.motionEaseOut}`,
   },
 });
@@ -44,6 +44,7 @@ interface ProcessFoldProps {
   durationText?: string;
   /** Number of steps in the turn = count of assistant (call_llm) messages. */
   stepCount: number;
+  toolCount: number;
 }
 
 /**
@@ -53,12 +54,17 @@ interface ProcessFoldProps {
  * visible regardless of this state. Purely a view affordance — never persisted.
  */
 const ProcessFold = memo<ProcessFoldProps>(
-  ({ children, durationText, stepCount, defaultExpanded = false }) => {
+  ({ children, durationText, stepCount, toolCount, defaultExpanded = false }) => {
     const { t } = useTranslation('chat');
     const [expanded, setExpanded] = useState(defaultExpanded);
     const { compact } = useDensity();
     const value = useMemo(() => (expanded ? [PROCESS_KEY] : []), [expanded]);
 
+    const counts = toolCount
+      ? t('turnProcess.responses', { count: stepCount }) +
+        ' · ' +
+        t('turnProcess.tools', { count: toolCount })
+      : undefined;
     const title = (
       <Flexbox
         horizontal
@@ -68,9 +74,11 @@ const ProcessFold = memo<ProcessFoldProps>(
         style={{ fontSize: compact ? 13 : undefined }}
       >
         <Text style={{ color: 'inherit', minWidth: 0 }}>
-          {durationText
-            ? t('turnProcess.ranFor', { count: stepCount, duration: durationText })
-            : t('turnProcess.done', { count: stepCount })}
+          {counts
+            ? [counts, durationText].filter(Boolean).join(' · ')
+            : durationText
+              ? t('turnProcess.ranFor', { count: stepCount, duration: durationText })
+              : t('turnProcess.done', { count: stepCount })}
         </Text>
         <Icon
           icon={ChevronRight}
