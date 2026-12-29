@@ -376,3 +376,90 @@ describe.each(['single', 'batch'] as const)('%s tool step redelivery', (mode) =>
       expect(f.tools.run).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('unexpected MCP batch exceptions', () => {
+  const mcp = { ...call, type: 'mcp' as const };
+  const execute = (f: ReturnType<typeof fixture>) =>
+    callToolsBatch(f.host)(
+      {
+        payload: {
+          parentMessageId: 'assistant-1',
+          toolsCalling: [mcp, { ...mcp, id: 'sibling' }],
+        },
+        type: 'call_tools_batch',
+      },
+      f.state,
+    );
+
+  it('keeps successful siblings and includes one safe result for a thrown call, also on replay', async () => {
+    const f = fixture();
+    f.tools.run.mockRejectedValueOnce(new Error('sensitive transport details'));
+    const step = await execute(f);
+    expect(step.nextContext?.phase).toBe('tools_batch_result');
+    expect(step.newState.messages).toHaveLength(2);
+    const failure = f.stored.find((row) => row.tool_call_id === mcp.id);
+    expect(failure).toMatchObject({
+      parentId: 'assistant-1',
+      content: expect.stringContaining('unconfirmed'),
+      metadata: { toolResultSuccess: false },
+      pluginError: { type: 'ToolExecutionError' },
+    });
+    expect(JSON.stringify(failure)).not.toContain('sensitive transport details');
+    expect(f.stored.find((row) => row.tool_call_id === 'sibling')?.content).toBe(
+      'Created document docs-one',
+    );
+    await execute(f);
+    expect(f.stored).toHaveLength(2);
+    expect(f.tools.run).toHaveBeenCalledTimes(2);
+  });
+
+  it('fills an approved placeholder without creating a duplicate', async () => {
+    const f = fixture([{ pluginIntervention: { status: 'approved' } }]);
+    f.tools.run.mockRejectedValueOnce(new Error('failed'));
+    await execute(f);
+    expect(f.stored).toHaveLength(2);
+    expect(f.stored[0]).toMatchObject({
+      id: 'tool-existing',
+      metadata: { toolResultSuccess: false },
+    });
+  });
+
+  it('preserves a result the transport committed before it threw', async () => {
+    const f = fixture();
+    f.tools.run.mockImplementationOnce(async () => {
+      f.stored.push({
+        id: 'saved',
+        parentId: 'assistant-1',
+        role: 'tool',
+        tool_call_id: mcp.id,
+        content: 'saved result',
+      } as UIChatMessage);
+      throw new Error('lost response');
+    });
+    await execute(f);
+    expect(f.stored).toHaveLength(2);
+    expect(f.stored[0]?.content).toBe('saved result');
+    expect(f.messages.updateToolMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { mcpInvocationOperationId: 'remote' },
+    { mcpElicitation: { kind: 'mcp_elicitation' } },
+    { status: 'pending' },
+  ])('cannot advance over unresolved work %j', async (pluginState) => {
+    const f = fixture([{ pluginState }]);
+    f.tools.run.mockRejectedValueOnce(new Error('lost connection'));
+    await expect(execute(f)).rejects.toThrow();
+    expect(f.messages.updateToolMessage).not.toHaveBeenCalled();
+    expect(f.stored.find((row) => row.tool_call_id === 'sibling')?.content).toBe(
+      'Created document docs-one',
+    );
+  });
+
+  it('does not advance when saving the failure fails', async () => {
+    const f = fixture([{}]);
+    f.tools.run.mockRejectedValueOnce(new Error('failed'));
+    f.messages.updateToolMessage.mockRejectedValueOnce(new Error('write failed'));
+    await expect(execute(f)).rejects.toThrow('write failed');
+  });
+});

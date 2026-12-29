@@ -38,6 +38,7 @@ import {
   isPersistFatal,
   persistToolResultMetadata,
   publishError,
+  settleFailedMcpCall,
   updateExistingToolMessage,
 } from './toolPersistence';
 import { resolveToolReplay } from './toolReplay';
@@ -817,6 +818,7 @@ export const callToolsBatch =
      * will call back) — these need `aborted` rows before the next `call_llm`.
      */
     const abortedTools: ChatToolPayload[] = [];
+    const failedMcpCalls: ChatToolPayload[] = [];
     const deferredTools: ChatToolPayload[] = [];
     // `tool_call_id → placeholder message id` for the deferred tools in this batch.
     const deferredToolMessageIds: Record<string, string> = {};
@@ -1013,18 +1015,13 @@ export const callToolsBatch =
         await publishError(host, error, TOOL_EXECUTION_PHASE);
 
         events.push({ error, type: 'error' });
+        if (tool.type === 'mcp') failedMcpCalls.push(tool);
       }
     };
 
-    // Calls to an API marked `ordered` (posting successive chat messages) run
-    // one after another in the order the model emitted them: handing them to
-    // the platform concurrently let the channel keep whichever request landed
-    // first, so a report emitted as nine sends arrived shuffled. Calls that
-    // mutate the same resource (`serializeBy`, e.g. several edits to one file)
-    // queue the same way: devices that apply them concurrently read one
-    // snapshot and keep only the last write, while each call reports success.
-    // Each chain runs alongside everything else, so a read-only sibling never
-    // waits on it.
+    // Preserve emission order for ordered sends and edits to the same
+    // resource. Unrelated calls run concurrently. Wait for all lanes before
+    // reconciling any missing results so a failed read cannot strand siblings.
     await Promise.all(
       planBatchLanes(state, toolsToExecute).map(async (lane) => {
         for (const tool of lane) await runOne(tool);
@@ -1049,6 +1046,16 @@ export const callToolsBatch =
         parentMessageId,
         state,
         toolsCalling: toSettle,
+      });
+    }
+
+    for (const tool of failedMcpCalls) {
+      await settleFailedMcpCall({
+        existingToolMessageId: existingToolMessageIds[tool.id],
+        host,
+        parentMessageId,
+        state,
+        tool,
       });
     }
 

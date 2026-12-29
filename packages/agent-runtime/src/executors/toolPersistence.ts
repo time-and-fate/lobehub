@@ -172,3 +172,73 @@ export const updateExistingToolMessage = async ({
     throw markPersistFatal(error);
   }
 };
+
+/**
+ * A thrown transport can leave no result, an empty placeholder, or even a
+ * committed result whose acknowledgement was lost. Re-read after the batch
+ * and never infer from a throw that it is safe to repeat a side effect.
+ */
+export const settleFailedMcpCall = async ({
+  existingToolMessageId,
+  host,
+  parentMessageId,
+  state,
+  tool,
+}: {
+  existingToolMessageId?: string;
+  host: AgentRuntimeHost;
+  parentMessageId: string;
+  state: AgentState;
+  tool: ChatToolPayload;
+}) => {
+  const messages = host.transports.messages;
+  const id =
+    existingToolMessageId ??
+    (await messages.findToolMessageIdByToolCallId(tool.id, parentMessageId));
+
+  // Do not forward raw transport exceptions (which can include credentials).
+  const content =
+    'MCP tool result unconfirmed. The operation may have taken effect. Verify before retrying.';
+  const result: ToolRunResult = {
+    content,
+    error: { message: content, type: 'ToolExecutionError' },
+    success: false,
+  };
+  if (!id) {
+    await createToolMessage({ host, parentMessageId, result, state, tool });
+    return;
+  }
+
+  const row = await messages.getToolMessage(id);
+  if (
+    !row ||
+    row.role !== 'tool' ||
+    row.tool_call_id !== tool.id ||
+    (row.parentId && row.parentId !== parentMessageId)
+  ) {
+    throw new Error('Cannot verify the MCP tool result');
+  }
+
+  const status = row.pluginIntervention?.status;
+  if (
+    status === 'pending' ||
+    row.pluginState?.mcpElicitation ||
+    row.pluginState?.status === 'pending'
+  ) {
+    throw new Error('MCP tool still pending after a batch exception');
+  }
+  if (
+    row.pluginError ||
+    row.pluginState?.mcpClientComplete ||
+    typeof row.metadata?.toolExecutionTimeMs === 'number' ||
+    (row.content && row.content !== '...')
+  )
+    return;
+
+  // A remote invocation can still backfill its placeholder after the client
+  // loses contact. A synthetic result would prevent that write.
+  if (row.pluginState?.mcpInvocationOperationId || status === 'aborted' || status === 'rejected') {
+    throw new Error('Cannot confirm the MCP tool outcome');
+  }
+  await updateExistingToolMessage({ host, result, toolMessageId: id, ownedByTransport: true });
+};
