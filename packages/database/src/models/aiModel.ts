@@ -425,8 +425,11 @@ export class AiModelModel {
         record.releasedAt = this.normalizeReleasedAt(input.releasedAt);
       }
 
-      // Only include abilities if it has at least one truthy capability
-      const hasAnyAbility = input.abilities && Object.values(input.abilities).some((v) => v);
+      // An explicit audio opt-out is meaningful even on an audio-only model.
+      const hasAnyAbility =
+        input.abilities &&
+        (typeof input.abilities.audio === 'boolean' ||
+          Object.values(input.abilities).some(Boolean));
       if (hasAnyAbility) {
         record.abilities = input.abilities;
       } else if (input.abilities !== undefined) {
@@ -494,11 +497,17 @@ export class AiModelModel {
           // Only builtin models are fully protected from remote updates.
           // Only update if excluded value is not NULL (meaning it was explicitly provided and valid)
           // Note: empty objects {} may come from schema defaults when field was omitted in payload
+          // Refresh fills missing audio without resetting the saved switch. Respect
+          // disabled video and vision too, even when the provider reports support.
           abilities: sql`CASE
             WHEN (ai_models.source = 'remote' OR ai_models.source = 'custom' OR ai_models.source IS NULL)
               AND excluded.abilities IS NOT NULL
               AND excluded.abilities != '{}'::jsonb
-            THEN excluded.abilities
+            THEN excluded.abilities || jsonb_strip_nulls(jsonb_build_object(
+              'audio', ai_models.abilities->'audio',
+              'video', CASE WHEN ai_models.abilities->'video' = 'false'::jsonb THEN 'false'::jsonb END,
+              'vision', CASE WHEN ai_models.abilities->'vision' = 'false'::jsonb THEN 'false'::jsonb END
+            ))
             ELSE ai_models.abilities
           END`,
           contextWindowTokens: sql`CASE

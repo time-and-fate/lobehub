@@ -122,7 +122,7 @@ vi.mock('model-bank', () => ({
     {
       id: 'gemini-2.5-pro',
       displayName: 'Gemini 2.5 Pro',
-      abilities: { search: true, functionCall: true, reasoning: true, vision: true },
+      abilities: { audio: true, search: true, functionCall: true, reasoning: true, vision: true },
     },
   ],
 }));
@@ -138,6 +138,13 @@ describe('modelParse', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('keeps native audio for Google and respects an explicit remote opt-out', async () => {
+    const id = 'gemini-2.5-pro';
+    const models = [{ id }, { id, audio: false }];
+    const result = await processModelList(models, MODEL_LIST_CONFIGS.google, 'google');
+    expect(result.map((model) => model.audio)).toEqual([true, false]);
   });
 
   describe('detectModelProvider', () => {

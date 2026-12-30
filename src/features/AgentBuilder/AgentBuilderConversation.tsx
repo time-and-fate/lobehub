@@ -9,9 +9,8 @@ import {
   conversationSelectors,
   useConversationStore,
 } from '@/features/Conversation';
+import { useEffectiveConversationModelConfig } from '@/features/Conversation/store/utils/effectiveModel';
 import { usePermission } from '@/hooks/usePermission';
-import { useAgentStore } from '@/store/agent';
-import { agentByIdSelectors } from '@/store/agent/selectors';
 
 import AgentBuilderWelcome from './AgentBuilderWelcome';
 import { useResolveFeedbackOnSend } from './SuggestionChips/useResolveFeedbackOnSend';
@@ -28,9 +27,9 @@ const rightActions: ActionKeys[] = ['model'];
  * Displays the chat interface for configuring the agent via conversation
  */
 const AgentBuilderConversation = memo<AgentBuilderConversationProps>(({ agentId }) => {
-  // Get agent's model info for vision support check
-  const model = useAgentStore((s) => agentByIdSelectors.getAgentModelById(agentId)(s));
-  const provider = useAgentStore((s) => agentByIdSelectors.getAgentModelProviderById(agentId)(s));
+  const { model, provider } = useEffectiveConversationModelConfig(
+    useConversationStore((s) => s.context),
+  );
   const composerKey = useConversationStore(conversationSelectors.composerKey);
   const { handleUploadFiles } = useUploadFiles({
     agentId,

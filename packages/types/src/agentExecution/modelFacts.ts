@@ -24,7 +24,7 @@ export interface ModelCardFacts {
 
 /** The user's own row for the model, when they edited or created one. */
 export interface UserModelRowFacts {
-  /** Stored as untyped JSON; a non-empty object replaces the card's abilities. */
+  /** Stored as untyped JSON. Missing media flags inherit from the provider card. */
   abilities?: unknown;
   /**
    * User-configured deployment alias (`ai_models.config.deploymentName`).

@@ -1,7 +1,6 @@
 'use client';
 
-import { validateVideoFileSize } from '@lobechat/utils/client';
-import { Icon, toast, Upload } from '@lobehub/ui';
+import { Icon, Upload } from '@lobehub/ui';
 import { cssVar } from '@lobehub/ui/stylex/cssVar.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -18,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useInRouterContext, useLocation } from 'react-router';
 
 import { openAttachKnowledgeModal } from '@/features/LibraryModal';
-import { useMediaUploadAbility } from '@/hooks/useMediaUploadAbility';
+import { useMediaUploadFilter } from '@/hooks/useMediaUploadFilter';
 import { useModelSupportToolUse } from '@/hooks/useModelSupportToolUse';
 import { useAgentStore } from '@/store/agent';
 import { agentSelectors } from '@/store/agent/selectors';
@@ -126,11 +125,7 @@ const useMessageMenuItems = (close: () => void) => {
   const [showTypoBar, setShowTypoBar] = useChatInputStore((s) => [s.showTypoBar, s.setShowTypoBar]);
   const editor = useChatInputStore((s) => s.editor);
   const routeLargeFilesToLocalPaths = useLargeFileLocalPath(agentId, editor);
-  const { canUploadImage, canUploadVideo, canUploadAudio } = useMediaUploadAbility(
-    model,
-    provider,
-    agentId,
-  );
+  const { filterFiles } = useMediaUploadFilter(model, provider, agentId);
 
   return useMemo(() => {
     const uploadItems: ActionDropdownMenuItems = [
@@ -141,26 +136,10 @@ const useMessageMenuItems = (close: () => void) => {
         label: (
           <Upload
             multiple
-            beforeUpload={(file) => {
-              if (file.type.startsWith('image') && !canUploadImage) return false;
-              if (file.type.startsWith('video') && !canUploadVideo) return false;
-              if (file.type.startsWith('audio') && !canUploadAudio) return false;
-              const validation = validateVideoFileSize(file);
-              if (!validation.isValid) {
-                toast.error(
-                  t('upload.validation.videoSizeExceeded', {
-                    actualSize: validation.actualSize,
-                    maxSize: validation.maxSize,
-                  }),
-                );
-                return false;
-              }
-              return true;
-            }}
             onFiles={async (files) => {
               close();
               editor?.focus();
-              const filesToUpload = routeLargeFilesToLocalPaths(files);
+              const filesToUpload = routeLargeFilesToLocalPaths(filterFiles(files));
               if (filesToUpload.length > 0) await upload(filesToUpload, agentId);
             }}
           >
@@ -199,9 +178,7 @@ const useMessageMenuItems = (close: () => void) => {
     return { goalItems, typoItem, uploadItems };
   }, [
     agentId,
-    canUploadAudio,
-    canUploadImage,
-    canUploadVideo,
+    filterFiles,
     close,
     editor,
     routeLargeFilesToLocalPaths,

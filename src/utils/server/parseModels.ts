@@ -95,6 +95,10 @@ export const parseModelString = async (
             model.abilities!.files = true;
             break;
           }
+          case 'audio': {
+            model.abilities!.audio = true;
+            break;
+          }
           case 'video': {
             model.abilities!.video = true;
             break;

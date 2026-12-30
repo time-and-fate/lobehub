@@ -12,6 +12,11 @@ vi.mock('@lobechat/business-model-bank/model-config', async () => {
 });
 
 describe('parseModelString', () => {
+  it('recognizes audio on an explicitly configured chat model', async () => {
+    const result = await parseModelString('google', '+my-model<8192:audio:vision>');
+    expect(result.add[0].abilities).toEqual({ audio: true, vision: true });
+  });
+
   it('custom deletion, addition, and renaming of models', async () => {
     const result = await parseModelString(
       'test-provider',

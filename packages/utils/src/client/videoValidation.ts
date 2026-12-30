@@ -8,16 +8,11 @@ export interface VideoValidationResult {
   maxSize?: string;
 }
 
-export const validateVideoFileSize = (file: File): VideoValidationResult => {
-  if (!file.type.startsWith('video/')) {
-    return { isValid: true };
-  }
+export const validateVideoSize = (bytes: number) => ({
+  actualSize: formatSize(bytes),
+  isValid: bytes <= VIDEO_SIZE_LIMIT,
+  maxSize: formatSize(VIDEO_SIZE_LIMIT),
+});
 
-  const isValid = file.size <= VIDEO_SIZE_LIMIT;
-
-  return {
-    actualSize: formatSize(file.size),
-    isValid,
-    maxSize: formatSize(VIDEO_SIZE_LIMIT),
-  };
-};
+export const validateVideoFileSize = (file: File): VideoValidationResult =>
+  file.type.startsWith('video/') ? validateVideoSize(file.size) : { isValid: true };

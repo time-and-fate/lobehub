@@ -255,23 +255,27 @@ describe('resolveServerCallLlmContextHints - user media capabilities', () => {
 
   it.each([
     { abilities: { vision: false }, expected: false },
-    { abilities: { functionCall: true }, expected: false },
+    { abilities: { functionCall: true }, expected: true },
     { abilities: {}, expected: true },
     { abilities: null, expected: true },
     { abilities: undefined, expected: true },
-  ])('matches the client abilities replacement for $abilities', async ({ abilities, expected }) => {
-    loadModelsMock.mockResolvedValue([
-      { abilities: { vision: true }, id: 'model', providerId: 'provider' },
-    ]);
-    findByIdAndProviderMock.mockResolvedValue({ abilities });
-    const hints = await resolveServerCallLlmContextHints({
-      ctx: createCtx(),
-      llmPayload,
-      model: 'model',
-      provider: 'provider',
-    });
-    expect(hints.capabilities.isCanUseVision('model', 'provider')).toBe(expected);
-  });
+  ])(
+    'inherits missing native media just like the client for $abilities',
+    async ({ abilities, expected }) => {
+      loadModelsMock.mockResolvedValue([
+        { abilities: { audio: true, vision: true }, id: 'model', providerId: 'provider' },
+      ]);
+      findByIdAndProviderMock.mockResolvedValue({ abilities });
+      const hints = await resolveServerCallLlmContextHints({
+        ctx: createCtx(),
+        llmPayload,
+        model: 'model',
+        provider: 'provider',
+      });
+      expect(hints.capabilities.isCanUseVision('model', 'provider')).toBe(expected);
+      expect(hints.capabilities.isCanUseAudio('model', 'provider')).toBe(true);
+    },
+  );
 
   it('does not apply the active row to a different model under the same provider', async () => {
     findByIdAndProviderMock.mockResolvedValue({ abilities: { vision: true } });

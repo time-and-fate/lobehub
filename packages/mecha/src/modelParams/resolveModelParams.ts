@@ -14,6 +14,7 @@ import debug from 'debug';
 import {
   type AiModelReasoningConfig,
   type ExtendParamsType,
+  resolveMediaAbilities,
   resolveReasoningEffortLevel,
   resolveReasoningEffortSettings,
 } from 'model-bank';
@@ -251,9 +252,6 @@ export const createFrozenModelParamsProviders = (facts: FrozenModelFacts): Model
   };
 };
 
-const isNonEmptyRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0;
-
 /**
  * Decide the model parameters of an LLM call from the agent's chat config,
  * the model's cards and the user's per-model settings. The rules — what a
@@ -372,9 +370,6 @@ export const resolveModelParams = async (
   const cards = providers.listModelCards();
   const findCard = (targetModel: string, targetProvider: string) =>
     cards.find((card) => card.providerId === targetProvider && matchesModel(card, targetModel));
-  // A non-empty user abilities object replaces the card's abilities, explicit
-  // false values included; media routing and context assembly must agree or
-  // native attachments are discarded.
   const findMediaCapabilities = (
     targetModel: string,
     targetProvider: string,
@@ -382,19 +377,7 @@ export const resolveModelParams = async (
     const isAttemptModel = targetModel === model && targetProvider === provider;
     if (isAttemptModel && request.mediaCapabilities) return request.mediaCapabilities;
     const userAbilities = isAttemptModel ? userModelRow?.abilities : undefined;
-    if (isNonEmptyRecord(userAbilities)) {
-      return {
-        audio: userAbilities.audio === true,
-        video: userAbilities.video === true,
-        vision: userAbilities.vision === true,
-      };
-    }
-    return (
-      (
-        findCard(targetModel, targetProvider) ??
-        cards.find((card) => matchesModel(card, targetModel))
-      )?.abilities ?? undefined
-    );
+    return resolveMediaAbilities(findCard(targetModel, targetProvider)?.abilities, userAbilities);
   };
 
   return {

@@ -18,6 +18,7 @@ import {
 } from '@/features/ChatInput';
 import FileUpload from '@/features/ChatInput/ActionBar/Upload';
 import ProjectDeviceSwitcher from '@/features/ChatInput/ControlBar/ProjectDeviceSwitcher';
+import { useEffectiveConversationModelConfig } from '@/features/Conversation/store/utils/effectiveModel';
 import InputDragUpload from '@/features/Home/InputArea/InputDragUpload';
 import ModeSelect from '@/features/Home/InputArea/ModeSelect';
 import { SANDBOX_EXECUTION_ENVIRONMENT } from '@/features/Projects/WorkingDirectories/executionEnvironmentOrder';
@@ -187,8 +188,7 @@ const ProjectComposer = memo<ProjectComposerProps>(({ detail, request }) => {
   const isAgentConfigLoading = useAgentStore((s) =>
     agentByIdSelectors.isAgentConfigLoadingById(agentId)(s),
   );
-  const model = useAgentStore((s) => agentByIdSelectors.getAgentModelById(agentId)(s));
-  const provider = useAgentStore((s) => agentByIdSelectors.getAgentModelProviderById(agentId)(s));
+  const { model, provider } = useEffectiveConversationModelConfig({ agentId, topicId: null });
   const contextSelectionKey = getProjectComposerContextKey(project.id);
   const { handleUploadFiles } = useUploadFiles({
     agentId,

@@ -88,6 +88,7 @@ export async function postProcessModelList(
     for (const model of matchingModels) {
       // Remove unnecessary properties, keep the rest
       const rest = omit(model, [
+        'audio',
         'files',
         'functionCall',
         'reasoning',

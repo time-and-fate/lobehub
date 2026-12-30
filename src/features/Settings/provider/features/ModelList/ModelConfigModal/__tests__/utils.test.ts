@@ -28,6 +28,11 @@ describe('pickModelConfigFormValues', () => {
     expect(payload.config).toBeUndefined();
   });
 
+  it.each([false, true])('saves the audio input switch as %s', (audio) => {
+    const payload = pickModelConfigFormValues({ ...formValues, abilities: { audio } });
+    expect(UpdateAiModelSchema.parse(payload).abilities?.audio).toBe(audio);
+  });
+
   it('keeps only the fields rendered by the form', () => {
     expect(pickModelConfigFormValues(formValues)).toEqual({
       abilities: {

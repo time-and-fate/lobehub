@@ -401,6 +401,22 @@ describe('resolveModelParams', () => {
   });
 
   describe('capabilities', () => {
+    it('inherits missing media from the matching card only, keeping explicit false', async () => {
+      const result = await resolveModelParams(
+        request(),
+        providers({
+          listModelCards: () => [
+            { ...cards[0], abilities: { audio: true, video: true, vision: true } },
+          ],
+          getUserModelRow: async () => ({ abilities: { video: false } }),
+        }),
+      );
+      expect(result.capabilities.isCanUseAudio('gpt-4', 'openai')).toBe(true);
+      expect(result.capabilities.isCanUseVision('gpt-4', 'openai')).toBe(true);
+      expect(result.capabilities.isCanUseVideo('gpt-4', 'openai')).toBe(false);
+      expect(result.capabilities.isCanUseAudio('gpt-4', 'other')).toBe(false);
+    });
+
     it('prefers the frozen snapshot, then the user row, then the cards', async () => {
       const snapshot = await resolveModelParams(
         request({ mediaCapabilities: { vision: false } }),

@@ -1,12 +1,11 @@
-import { validateVideoFileSize } from '@lobechat/utils/client';
-import { Icon, toast, Tooltip, Upload } from '@lobehub/ui';
+import { Icon, Tooltip, Upload } from '@lobehub/ui';
 import * as stylex from '@stylexjs/stylex';
 import { FileUp, FolderUp, ImageUp, type LucideIcon, Paperclip } from 'lucide-react';
 import { memo, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import TipGuide from '@/components/TipGuide';
-import { useMediaUploadAbility } from '@/hooks/useMediaUploadAbility';
+import { useMediaUploadFilter } from '@/hooks/useMediaUploadFilter';
 import { usePermission } from '@/hooks/usePermission';
 import { featureFlagsSelectors, useServerConfigStore } from '@/store/serverConfig';
 import { useUserStore } from '@/store/user';
@@ -52,11 +51,7 @@ const FileUpload = memo<FileUploadProps>(({ icon = Paperclip, includeKnowledge =
   const { model, provider } = useEffectiveModel(agentId);
   const routeLargeFilesToLocalPaths = useLargeFileLocalPath(agentId, editor);
 
-  const { canUploadImage, canUploadVideo, canUploadAudio } = useMediaUploadAbility(
-    model,
-    provider,
-    agentId,
-  );
+  const { canUploadImage, filterFiles } = useMediaUploadFilter(model, provider, agentId);
 
   const [showTip, updateGuideState] = useUserStore((s) => [
     preferenceSelectors.showUploadFileInKnowledgeBaseTip(s),
@@ -104,7 +99,8 @@ const FileUpload = memo<FileUploadProps>(({ icon = Paperclip, includeKnowledge =
           onFiles={async (files) => {
             setDropdownOpen(false);
             editor?.focus();
-            await upload(files, agentId);
+            const accepted = filterFiles(files);
+            if (accepted.length) await upload(accepted, agentId);
           }}
         >
           <div {...stylex.props(styles.hotArea)}>{t('upload.action.imageUpload')}</div>
@@ -122,31 +118,10 @@ const FileUpload = memo<FileUploadProps>(({ icon = Paperclip, includeKnowledge =
       label: (
         <Upload
           multiple
-          beforeUpload={(file) => {
-            if (
-              (file.type.startsWith('image') && !canUploadImage) ||
-              (file.type.startsWith('video') && !canUploadVideo) ||
-              (file.type.startsWith('audio') && !canUploadAudio)
-            )
-              return false;
-
-            const validation = validateVideoFileSize(file);
-            if (!validation.isValid) {
-              toast.error(
-                t('upload.validation.videoSizeExceeded', {
-                  actualSize: validation.actualSize,
-                  maxSize: validation.maxSize,
-                }),
-              );
-              return false;
-            }
-
-            return true;
-          }}
           onFiles={async (files) => {
             setDropdownOpen(false);
             editor?.focus();
-            const filesToUpload = routeLargeFilesToLocalPaths(files);
+            const filesToUpload = routeLargeFilesToLocalPaths(filterFiles(files));
             if (filesToUpload.length > 0) await upload(filesToUpload, agentId);
           }}
         >
@@ -162,31 +137,10 @@ const FileUpload = memo<FileUploadProps>(({ icon = Paperclip, includeKnowledge =
         <Upload
           directory
           multiple={true}
-          beforeUpload={(file) => {
-            if (
-              (file.type.startsWith('image') && !canUploadImage) ||
-              (file.type.startsWith('video') && !canUploadVideo) ||
-              (file.type.startsWith('audio') && !canUploadAudio)
-            )
-              return false;
-
-            const validation = validateVideoFileSize(file);
-            if (!validation.isValid) {
-              toast.error(
-                t('upload.validation.videoSizeExceeded', {
-                  actualSize: validation.actualSize,
-                  maxSize: validation.maxSize,
-                }),
-              );
-              return false;
-            }
-
-            return true;
-          }}
           onFiles={async (files) => {
             setDropdownOpen(false);
             editor?.focus();
-            const filesToUpload = routeLargeFilesToLocalPaths(files);
+            const filesToUpload = routeLargeFilesToLocalPaths(filterFiles(files));
             if (filesToUpload.length > 0) await upload(filesToUpload, agentId);
           }}
         >

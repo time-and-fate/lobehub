@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import DragUploadZone, { useUploadFiles } from '@/components/DragUploadZone';
 import { ChatList, conversationSelectors, useConversationStore } from '@/features/Conversation';
+import { useEffectiveConversationModelConfig } from '@/features/Conversation/store/utils/effectiveModel';
 import { useAgentStore } from '@/store/agent';
-import { agentByIdSelectors } from '@/store/agent/selectors';
 
 import { GoalChatProvider } from './GoalChatProvider';
 import GoalConversationInput from './GoalConversationInput';
@@ -39,9 +39,8 @@ const Conversation = memo<ConversationProps>(
 
     useFetchAgentConfig(true, currentAgentId);
 
-    const model = useAgentStore((s) => agentByIdSelectors.getAgentModelById(currentAgentId)(s));
-    const provider = useAgentStore((s) =>
-      agentByIdSelectors.getAgentModelProviderById(currentAgentId)(s),
+    const { model, provider } = useEffectiveConversationModelConfig(
+      useConversationStore((s) => s.context),
     );
     const composerKey = useConversationStore(conversationSelectors.composerKey);
     const { handleUploadFiles } = useUploadFiles({

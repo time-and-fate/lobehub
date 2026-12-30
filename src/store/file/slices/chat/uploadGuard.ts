@@ -8,17 +8,7 @@ const SUPPORTED_CHAT_IMAGE_TYPES = new Set([
 
 const SUPPORTED_CHAT_IMAGE_EXTENSIONS = new Set(['gif', 'jpeg', 'jpg', 'png', 'webp']);
 
-const SUPPORTED_CHAT_AUDIO_EXTENSIONS = new Set([
-  'aac',
-  'flac',
-  'm4a',
-  'mp3',
-  'oga',
-  'ogg',
-  'opus',
-  'wav',
-  'weba',
-]);
+const VIDEO_EXTENSIONS = new Set(['avi', 'm4v', 'mkv', 'mov', 'mp4', 'mpeg', 'mpg', 'webm']);
 
 const SUPPORTED_CHAT_DOCUMENT_EXTENSIONS = new Set([
   'bat',
@@ -128,8 +118,26 @@ const AUDIO_EXTENSION_MIME_TYPES: Record<string, string> = {
  * or `undefined` otherwise. Use this to backfill/override an empty or mis-detected mime so the
  * file is classified and rendered as audio. See lobehub/lobehub#15988.
  */
-export const audioMimeFromExtension = (filename: string): string | undefined =>
-  AUDIO_EXTENSION_MIME_TYPES[getExtension(filename)];
+export const audioMimeFromExtension = (filename: string): string | undefined => {
+  const ext = getExtension(filename);
+  return Object.hasOwn(AUDIO_EXTENSION_MIME_TYPES, ext)
+    ? AUDIO_EXTENSION_MIME_TYPES[ext]
+    : undefined;
+};
+
+/** Classify before the picker, paste and drop handlers decide which files to keep.
+ * Audio-only MP4 containers are frequently reported as video/mp4 by the browser. */
+export const chatMediaKind = (file: File): 'audio' | 'image' | 'video' | undefined => {
+  const type = file.type.toLowerCase();
+  if (type.startsWith('audio/') || audioMimeFromExtension(file.name)) return 'audio';
+  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('video/')) return 'video';
+  if (!type || type === 'application/octet-stream') {
+    const extension = getExtension(file.name);
+    if (SUPPORTED_CHAT_IMAGE_EXTENSIONS.has(extension)) return 'image';
+    if (VIDEO_EXTENSIONS.has(extension)) return 'video';
+  }
+};
 
 export const isSupportedChatUploadFile = (file: File) => {
   const fileType = file.type.toLowerCase();
@@ -139,15 +147,7 @@ export const isSupportedChatUploadFile = (file: File) => {
     return SUPPORTED_CHAT_IMAGE_TYPES.has(fileType);
   }
 
-  if (!fileType && SUPPORTED_CHAT_IMAGE_EXTENSIONS.has(extension)) return true;
-
-  if (fileType.startsWith('video/')) return true;
-
-  if (fileType.startsWith('audio/')) return true;
-
-  // Some audio containers (e.g. .m4a) report an empty or non-audio mime in the
-  // browser, so fall back to the extension before the document checks below.
-  if (SUPPORTED_CHAT_AUDIO_EXTENSIONS.has(extension)) return true;
+  if (chatMediaKind(file)) return true;
 
   if (extension) return SUPPORTED_CHAT_DOCUMENT_EXTENSIONS.has(extension);
 

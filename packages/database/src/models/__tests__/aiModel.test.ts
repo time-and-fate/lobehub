@@ -739,6 +739,32 @@ describe('AiModelModel', () => {
       expect(updated?.type).toBe('video');
     });
 
+    it('keeps audio overrides across remote refreshes, including a disabled-only row', async () => {
+      const models = [
+        { id: 'audio-on', abilities: { audio: true } },
+        { id: 'audio-off', abilities: { audio: false } },
+      ];
+      const batch = (items: typeof models) =>
+        aiProviderModel.batchUpdateAiModels(
+          'google',
+          items.map((item) => ({ ...item, source: 'remote', type: 'chat', enabled: true })),
+        );
+      await batch(models);
+      expect((await aiProviderModel.findById('audio-off'))?.abilities).toEqual({ audio: false });
+      await batch(
+        models.map(({ id, abilities }) => ({
+          id,
+          abilities: { audio: !abilities.audio, vision: true },
+        })),
+      );
+      for (const { id, abilities } of models) {
+        expect((await aiProviderModel.findById(id))?.abilities).toMatchObject({
+          ...abilities,
+          vision: true,
+        });
+      }
+    });
+
     it('should NOT overwrite existing abilities when remote payload has empty abilities', async () => {
       // 1. Existing remote model with abilities
       await serverDB.insert(aiModels).values({

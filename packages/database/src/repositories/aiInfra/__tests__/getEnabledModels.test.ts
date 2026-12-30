@@ -37,6 +37,16 @@ const getMergedModels = (
 
 describe('AiInfraRepos', () => {
   describe('getEnabledModels', () => {
+    it('inherits missing native media on older rows and honors disabled video', async () => {
+      const model = { id: 'gemini', providerId: 'google', enabled: true, type: 'chat' };
+      const result = await getMergedModels(
+        [{ id: 'google', enabled: true }] as AiProviderListItem[],
+        [{ ...model, abilities: { video: false, functionCall: true } }] as EnabledAiModel[],
+        [{ ...model, abilities: { audio: true, video: true, vision: true } }],
+      );
+      expect(result[0].abilities).toMatchObject({ audio: true, video: false, vision: true });
+    });
+
     it('should merge and filter enabled models', async () => {
       const mockProviders = [{ id: 'openai', enabled: true }] as AiProviderListItem[];
       const mockAllModels = [

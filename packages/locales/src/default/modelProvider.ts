@@ -253,6 +253,9 @@ export default {
   'providerModels.item.delete.confirm': 'Are you sure you want to delete model {{displayName}}?',
   'providerModels.item.delete.success': 'Deletion successful',
   'providerModels.item.delete.title': 'Delete model',
+  'providerModels.item.modelConfig.audio.extra':
+    'Enable only if both the model and provider accept audio input directly.',
+  'providerModels.item.modelConfig.audio.title': 'Supports audio input',
   'providerModels.item.modelConfig.azureDeployName.extra':
     'Field used for actual requests in Azure OpenAI',
   'providerModels.item.modelConfig.azureDeployName.placeholder':

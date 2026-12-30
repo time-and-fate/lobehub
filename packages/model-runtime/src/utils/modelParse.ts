@@ -543,7 +543,11 @@ const processModelCard = (
   model: { [key: string]: any; id: string },
   config: ModelProcessorConfig,
   knownModel?: any,
-  options?: { includeKnownExtendParams?: boolean; includeSearchSettings?: boolean },
+  options?: {
+    audio?: boolean;
+    includeKnownExtendParams?: boolean;
+    includeSearchSettings?: boolean;
+  },
 ): ChatModelCard | undefined => {
   const {
     functionCallKeywords = [],
@@ -636,6 +640,7 @@ const processModelCard = (
   };
 
   return {
+    audio: model.audio ?? options?.audio,
     contextWindowTokens: model.contextWindowTokens ?? knownModel?.contextWindowTokens ?? undefined,
     description: model.description ?? knownModel?.description ?? '',
     displayName: processDisplayName(model.displayName ?? knownModel?.displayName ?? model.id),
@@ -716,13 +721,16 @@ export const processModelList = async (
         knownModel = builtinModels.find((m) => model.id.toLowerCase() === m.id.toLowerCase());
       }
 
-      const processedModel = processModelCard(model, config, knownModel);
-
       // If provider is provided and has local configuration, try to get the model's enabled status from it
       const providerLocalModelConfig = getModelLocalEnableConfig(
         providerLocalConfig as any[],
         model,
       );
+
+      // A same-named model from a different provider may use a different audio protocol.
+      const processedModel = processModelCard(model, config, knownModel, {
+        audio: providerLocalModelConfig?.abilities?.audio,
+      });
 
       // If model is found in local configuration, use its enabled status
       if (
@@ -784,6 +792,7 @@ export const processMultiProviderModelList = async (
       );
 
       const processedModel = processModelCard(model, config, knownModel, {
+        audio: providerLocalModelConfig?.abilities?.audio,
         includeKnownExtendParams,
         includeSearchSettings,
       });

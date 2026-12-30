@@ -182,6 +182,14 @@ const ModelConfigForm = memo<ModelConfigFormProps>(
             <Checkbox disabled={disabled} />
           </Form.Field>
           <Form.Field
+            desc={t('providerModels.item.modelConfig.audio.extra')}
+            label={t('providerModels.item.modelConfig.audio.title')}
+            layout={'horizontal'}
+            name={'abilities.audio'}
+          >
+            <Checkbox disabled={disabled} />
+          </Form.Field>
+          <Form.Field
             desc={t('providerModels.item.modelConfig.video.extra')}
             label={t('providerModels.item.modelConfig.video.title')}
             layout={'horizontal'}

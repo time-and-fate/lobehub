@@ -4,6 +4,7 @@ import type { AiModelReasoningEffortSettings, UpdateAiModelParams } from 'model-
 import { AiModelSourceEnum } from 'model-bank/aiModel';
 
 const EDITABLE_ABILITIES = [
+  'audio',
   'functionCall',
   'vision',
   'reasoning',

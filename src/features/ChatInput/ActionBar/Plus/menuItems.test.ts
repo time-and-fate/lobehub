@@ -1,4 +1,6 @@
-import { renderHook } from '@testing-library/react';
+import { toast } from '@lobehub/ui';
+import { fireEvent, render, renderHook, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type ActionDropdownMenuItems } from '../components/ActionDropdown';
@@ -12,9 +14,10 @@ vi.mock('react-i18next', async (importOriginal) => ({
 }));
 
 vi.mock('@/features/LibraryModal', () => ({ openAttachKnowledgeModal: vi.fn() }));
+const uploadState = vi.hoisted(() => ({ audio: true, upload: vi.fn() }));
 vi.mock('@/hooks/useMediaUploadAbility', () => ({
   useMediaUploadAbility: () => ({
-    canUploadAudio: true,
+    canUploadAudio: uploadState.audio,
     canUploadImage: true,
     canUploadVideo: true,
   }),
@@ -45,7 +48,7 @@ vi.mock('../../hooks/useAgentId', () => ({ useAgentId: () => 'agt_home' }));
 vi.mock('../../hooks/useChatInputResourceAccess', () => ({
   useChatInputResourceAccess: () => ({ canConfigureResource: true }),
 }));
-vi.mock('../../hooks/useChatInputUpload', () => ({ useChatInputUpload: () => vi.fn() }));
+vi.mock('../../hooks/useChatInputUpload', () => ({ useChatInputUpload: () => uploadState.upload }));
 vi.mock('../../hooks/useEffectiveModel', () => ({
   useEffectiveModel: () => ({ model: 'model', provider: 'provider' }),
 }));
@@ -67,6 +70,25 @@ const rowKeys = (items: ActionDropdownMenuItems) =>
   items.flatMap((item) => (item && 'key' in item && item.type !== 'divider' ? [item.key] : []));
 
 describe('Plus menu items', () => {
+  it.each([false, true])('handles mixed picks with audio support = %s', async (audio) => {
+    uploadState.audio = audio;
+    uploadState.upload.mockClear();
+    const warn = vi.spyOn(toast, 'warning').mockImplementation(() => undefined as never);
+    const { result } = renderHook(() => useLauncherPlusMenuItems({ close: vi.fn() }));
+    const item = result.current[0] as { label: ReactElement };
+    const { container } = render(item.label);
+    const mp3 = new File(['mp3'], 'test.mp3', { type: 'audio/mpeg' });
+    const pdf = new File(['pdf'], 'file.pdf', { type: 'application/pdf' });
+    fireEvent.change(container.querySelector('input[type=file]')!, {
+      target: { files: [mp3, pdf] },
+    });
+    await waitFor(() =>
+      expect(uploadState.upload).toHaveBeenCalledWith(audio ? [mp3, pdf] : [pdf], 'agt_home'),
+    );
+    expect(warn).toHaveBeenCalledTimes(audio ? 0 : 1);
+    warn.mockRestore();
+  });
+
   // ROOT CAUSE: Home mounted the conversation's `+`. Its Tools, Skills and
   // Advanced params rows only open the working sidebar, which Home does not
   // mount, so clicking them did nothing; its knowledge rows toggled the store's

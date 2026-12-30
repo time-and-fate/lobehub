@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { DroppedLocalPath } from '@/components/DragUploadZone';
 import { insertLocalPathTags } from '@/features/ChatInput/InputEditor/insertLocalFileTags';
 import { useLocalPathReference } from '@/features/Conversation/useLocalPathReference';
+import { chatMediaKind } from '@/store/file/slices/chat/uploadGuard';
 import { getElectronLocalFilePath } from '@/utils/electron/localFilePath';
 
 import { useTopicId } from './useTopicId';
@@ -24,9 +25,6 @@ export const LOCAL_PATH_REFERENCE_MIN_FILE_SIZE = 1024 * 1024;
 
 /** Folder picks call the router once per file; show the notice at most once per burst. */
 const NOTICE_THROTTLE_MS = 3000;
-
-const isMediaFile = (file: File) =>
-  file.type.startsWith('image') || file.type.startsWith('video') || file.type.startsWith('audio');
 
 export interface PartitionedLargeLocalFiles {
   files: File[];
@@ -45,7 +43,7 @@ export const partitionLargeFilesAsLocalPaths = (
 
   for (const file of files) {
     const path =
-      !isMediaFile(file) && file.size > LOCAL_PATH_REFERENCE_MIN_FILE_SIZE
+      !chatMediaKind(file) && file.size > LOCAL_PATH_REFERENCE_MIN_FILE_SIZE
         ? resolvePath(file)
         : null;
     if (path) {

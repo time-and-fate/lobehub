@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useUploadFiles } from '@/components/DragUploadZone';
+import { useEffectiveConversationModelConfig } from '@/features/Conversation/store/utils/effectiveModel';
 import { useHomeDailyBrief } from '@/hooks/useHomeDailyBrief';
 import { useInitAgentConfig } from '@/hooks/useInitAgentConfig';
 import { useAgentStore } from '@/store/agent';
@@ -57,14 +58,11 @@ const InputArea = ({ inputValue, onInputValueChange }: InputAreaProps) => {
 
   const showInputBanners = isStatusInit;
 
-  // Get agent's model info for vision support check. Falls back to an empty
-  // id while the agent id resolves; the selectors return DEFAULT_MODEL /
-  // DEFAULT_PROVIDER for unknown ids.
   const resolvedAgentId = agentId ?? '';
-  const model = useAgentStore((s) => agentByIdSelectors.getAgentModelById(resolvedAgentId)(s));
-  const provider = useAgentStore((s) =>
-    agentByIdSelectors.getAgentModelProviderById(resolvedAgentId)(s),
-  );
+  const { model, provider } = useEffectiveConversationModelConfig({
+    agentId: resolvedAgentId,
+    topicId: null,
+  });
   const { handleUploadFiles } = useUploadFiles({
     agentId: resolvedAgentId,
     contextKey: HOME_UPLOAD_CONTEXT_KEY,

@@ -2,8 +2,24 @@ import type {
   AiModelSettings,
   AiModelType,
   LobeDefaultAiModelListItem,
+  ModelAbilities,
   ModelSearchImplementType,
 } from './types';
+
+/** Legacy model rows may omit media fields. Only explicit booleans override the provider card. */
+export const resolveMediaAbilities = (
+  card: ModelAbilities | null | undefined,
+  overrides: unknown,
+): Pick<ModelAbilities, 'audio' | 'video' | 'vision'> => {
+  const saved =
+    overrides && typeof overrides === 'object' ? (overrides as Record<string, unknown>) : {};
+  const media: ModelAbilities = {};
+  for (const key of ['audio', 'video', 'vision'] as const) {
+    const value = typeof saved[key] === 'boolean' ? saved[key] : card?.[key];
+    if (typeof value === 'boolean') media[key] = value;
+  }
+  return media;
+};
 
 export interface ResolveSearchDecisionInput {
   modelSearchImpl?: ModelSearchImplementType | null;

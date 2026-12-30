@@ -13,6 +13,7 @@ import {
   AiModelSourceEnum,
   isAiModelVisible,
   normalizeAiModelType,
+  resolveMediaAbilities,
   resolveModelSearchDefaultSettings,
 } from 'model-bank';
 import { getDefaultModelProviderList } from 'model-bank/modelProviders';
@@ -164,7 +165,12 @@ export class AiInfraRepos {
 
             const mergedModel = {
               ...item,
-              abilities: !isEmpty(user.abilities) ? user.abilities : item.abilities || {},
+              abilities: isEmpty(user.abilities)
+                ? item.abilities || {}
+                : {
+                    ...user.abilities,
+                    ...resolveMediaAbilities(item.abilities, user.abilities),
+                  },
               // Deep-merge instead of replacing: a user row holding only a
               // reasoning preference (`config.chatConfig`) must not drop the
               // builtin card's `config.deploymentName` (Azure/Volcengine-style
