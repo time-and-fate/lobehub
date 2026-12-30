@@ -31,6 +31,8 @@ export interface LobeToolManifest {
   /** A connector row's tool set: its row and the base identifier it serves. */
   connector?: { id: string; identifier: string };
   connectorLinks?: { connectorId: string; param: string };
+  /** The connector adapter generated a display-only label with the tool count. */
+  generatedConnectorDescription?: boolean;
   identifier: string;
   meta: any;
   systemRole?: string;

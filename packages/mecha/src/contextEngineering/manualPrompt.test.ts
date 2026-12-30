@@ -7,7 +7,7 @@ import {
 } from '@lobechat/types';
 import { describe, expect, it } from 'vitest';
 
-import { assembleManifestPool } from '../toolSet/manifestPool';
+import { assembleManifestPool, buildConnectorManifest } from '../toolSet/manifestPool';
 import { runContextEngineering } from './index';
 import type { ContextSnapshot } from './types';
 
@@ -47,6 +47,81 @@ describe('manual prompt', () => {
       expect(result.metadata.contextReplaySnapshot?.changes ?? []).toEqual([]);
     },
   );
+
+  it.each([true, false])(
+    'omits only generated MCP intros and keeps definitions, replay=%s',
+    async (replay) => {
+      const connector = buildConnectorManifest({
+        id: 'row',
+        identifier: 'demo',
+        isEnabled: true,
+        name: 'Demo',
+        tools: [{ toolName: 'search', description: 'Search the index' }],
+      })!;
+      const input = snapshot();
+      if (!replay) input.run.contextReplay = undefined;
+      input.tools = { manifests: [connector], enabledToolIds: ['demo'] };
+      const result = await runContextEngineering(input);
+      expect(result.messages.map((m) => m.content)).toEqual(['Use gpt-4o.', user.content]);
+      if (replay)
+        expect(Object.keys(result.metadata.contextReplaySnapshot!.toolDefinitions!)).toEqual([
+          'demo____search____mcp',
+        ]);
+
+      input.tools.manifests = [
+        connector,
+        { ...connector, identifier: 'other', systemRole: 'Prefer current data.' },
+      ];
+      const mixed = JSON.stringify((await runContextEngineering(input)).messages);
+      expect(mixed).toContain('Prefer current data.');
+      expect(mixed).not.toContain('connector with');
+
+      const agent = snapshot({ toolMode: 'agent', enableAgentMode: true });
+      agent.tools = { manifests: [connector], enabledToolIds: ['demo'] };
+      expect(JSON.stringify((await runContextEngineering(agent)).messages)).toContain(
+        'Demo connector with 1 tools',
+      );
+    },
+  );
+
+  it('clears an earlier connector label on the next turn without a cleared notice', async () => {
+    const connector = buildConnectorManifest({
+      id: 'c1',
+      identifier: 'demo',
+      isEnabled: true,
+      name: 'Demo',
+      tools: [{ toolName: 'search', description: 'Search the index' }],
+    })!;
+    const input = snapshot();
+    input.tools = {
+      enabledToolIds: ['demo'],
+      manifests: [{ ...connector, generatedConnectorDescription: undefined }],
+    };
+    const prior = await runContextEngineering(input);
+    expect(JSON.stringify(prior.messages)).toContain('Demo connector with');
+    input.tools.manifests = [connector];
+    input.run.contextReplay = { invocationId: 'a2' };
+    input.run.messages = [
+      user,
+      {
+        id: 'a1',
+        content: 'ok',
+        role: 'assistant',
+        metadata: { contextReplay: prior.metadata.contextReplaySnapshot },
+      } as UIChatMessage,
+      { ...user, id: 'u2', content: 'next' },
+    ];
+    const next = await runContextEngineering(input);
+    expect(next.messages.map((m) => m.content)).toEqual([
+      'Use gpt-4o.',
+      user.content,
+      'ok',
+      'next',
+    ]);
+    expect(next.metadata.contextReplaySnapshot?.toolDefinitions).toEqual(
+      prior.metadata.contextReplaySnapshot?.toolDefinitions,
+    );
+  });
 
   it('accepts legacy manual mode and no instructions', async () => {
     const input = snapshot({ enableAgentMode: false });

@@ -163,6 +163,7 @@ export const buildConnectorManifest = (
   return {
     api,
     ...(connector.id && { connector: { id: connector.id, identifier: connector.identifier } }),
+    generatedConnectorDescription: true,
     identifier: toolIdentifier,
     ...(mcpApps && { mcpAppEntrypoints: entries }),
     meta: {
